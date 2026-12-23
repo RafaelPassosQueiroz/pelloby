@@ -1,0 +1,6 @@
+.keeper-possession{position:absolute;left:34px;top:96px;display:flex;align-items:center;gap:12px;max-width:450px;padding:10px 14px;background:#10272eea;border:1px solid #d5edaa36;pointer-events:none}
+.keeper-countdown{--time:360deg;width:44px;height:44px;flex-shrink:0;position:relative;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#d5edaa var(--time),#8da68c30 0);font-variant-numeric:tabular-nums}
+.keeper-countdown:before{content:"";position:absolute;inset:3px;border-radius:50%;background:#10272e}.keeper-countdown strong{position:relative;font-size:20px;font-weight:500;color:#e3f1ce}
+.keeper-possession>div:last-child{display:flex;flex-direction:column;gap:6px}.keeper-possession small{font-size:8px;letter-spacing:1px;color:#d4eab1}.keeper-possession span{font-size:9px;color:#b3c5b0;line-height:1.5}
+.keeper-possession.is-urgent{border-color:#e4a26c66}.keeper-possession.is-urgent .keeper-countdown{background:conic-gradient(#e4a26c var(--time),#9b6a4c30 0)}
+@media(max-width:700px){.keeper-possession{left:16px;top:84px;max-width:calc(100vw - 32px);padding:8px 10px}.keeper-possession span{font-size:8px}.keeper-countdown{width:36px;height:36px}}

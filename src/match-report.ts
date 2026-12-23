@@ -1,0 +1,20 @@
+import {CONFIG as C,TEAMS} from './config.ts';
+import type {Match} from './game/match.ts';
+
+const escape=(value:string)=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
+export function reportTime(seconds:number){const whole=Math.max(0,Math.floor(seconds));return `${Math.floor(whole/60).toString().padStart(2,'0')}:${(whole%60).toString().padStart(2,'0')}`;}
+const name=(match:Match,id:number|undefined)=>{const p=id===undefined?undefined:match.players[id];return p?escape(TEAMS[p.team].players[p.slot].name):'Jogador';};
+export function matchReportHTML(match:Match,crests:string[],mode:'final'|'pause'='final'){
+ const total=match.possession[0]+match.possession[1],homePossession=total>0?Math.round(match.possession[0]/total*100):0,awayPossession=total>0?100-homePossession:0;
+ const row=(label:string,values:number[],format?:(n:number,team:number)=>string)=>{
+  const sum=values[0]+values[1],share=sum>0?values[0]/sum*100:50;
+  return `<div class="report-stat"><strong>${format?format(values[0],0):values[0]}</strong><span>${label}<i><b style="width:${share.toFixed(1)}%"></b></i></span><strong>${format?format(values[1],1):values[1]}</strong></div>`;
+ };
+ const accuracy=(n:number,team:number)=>match.passes[team]?`${Math.round(n/match.passes[team]*100)}%`:'—';
+ const paused=mode==='pause',result=paused?'Partida pausada.':match.score[0]===match.score[1]?'Um clássico equilibrado.':match.score[match.human]>match.score[1-match.human]?'O clássico é seu.':'Até o próximo clássico.';
+ const stats=[row('Gols',match.score),row('Posse de bola',[homePossession,awayPossession],n=>total?`${n}%`:'—'),row('Finalizações',match.shots),row('No alvo',match.report.shotsOnTarget),row('Defesas',match.report.saves),row('Passes',match.passes),row('Passes completos',match.report.completedPasses),row('Precisão de passe',match.report.completedPasses,accuracy),row('Desarmes ganhos',match.report.tackles),row('Interceptações',match.report.interceptions),row('Faltas cometidas',match.report.fouls),row('Pênaltis recebidos',match.report.penalties)].join('');
+ const scorers=match.report.scorers(match.players),totalGoals=match.score[0]+match.score[1];
+ const ranking=scorers.length?`<ol class="report-ranking">${scorers.map(item=>`<li class="report-scorer report-team-${item.team}"><b class="scorer-rank">${item.rank}</b><img src="${crests[item.team]}" alt=""><div><strong>${name(match,item.player)}</strong><small>${TEAMS[item.team].short}</small></div><strong class="scorer-goals">${item.goals}<small>${item.goals===1?'GOL':'GOLS'}</small></strong></li>`).join('')}</ol>`:`<p class="report-empty">${totalGoals>0?'Sem artilheiros registrados.':paused?'Nenhum gol até o momento.':'Nenhum gol na partida.'}</p>`;
+ const actions=paused?'<button id="resume" class="primary-button">Continuar <span>→</span></button><button id="exit" class="secondary-button">Sair da partida</button>':'<button id="again" class="primary-button">Jogar novamente <span>↗</span></button><button id="home" class="secondary-button">Voltar ao início</button>';
+ return `<div class="result-report"><header class="report-header"><span class="wordmark">CLÁSICO <em>/</em> FIVE</span><span>${paused?`PAUSA · ${reportTime(match.elapsed)} JOGADOS`:`APITO FINAL · ${reportTime(C.match.duration)}`}</span></header><h2>${result}</h2><div class="report-score"><div><img src="${crests[0]}" alt=""><strong>Real Madrid</strong></div><b>${match.score[0]} <em>:</em> ${match.score[1]}</b><div><img src="${crests[1]}" alt=""><strong>Barcelona</strong></div></div><p class="report-total"><strong>${totalGoals}</strong> ${totalGoals===1?'gol':'gols'} na partida</p><div class="report-columns"><section class="report-statistics"><div class="report-section-heading"><h3>Estatísticas</h3><span>RMA <i>/</i> BAR</span></div>${stats}</section><section class="report-scorers"><div class="report-section-heading"><h3>Artilheiros</h3><span>GOLS NA PARTIDA</span></div>${ranking}</section></div><footer class="report-actions">${actions}</footer></div>`;
+}

@@ -1,0 +1,45 @@
+{
+  "name": "classico-five",
+  "version": "2.10.0",
+  "description": "Futebol 3D, cinco contra cinco, exclusivamente frontend",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "node scripts/build.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "controller": "node scripts/controller-server.mjs",
+    "controller:usb": "node scripts/controller-usb.mjs",
+    "capture": "node scripts/capture.mjs",
+    "test:positioning": "node --experimental-strip-types tests/positioning.test.ts",
+    "test:defending": "node --experimental-strip-types tests/defending.test.ts",
+    "test:receiving": "node --experimental-strip-types tests/receiving-passing.test.ts",
+    "test:controller-input": "node --experimental-strip-types tests/controller-input.test.ts",
+    "test:match-flow": "node --experimental-strip-types tests/match-flow.test.ts",
+    "test:player-switching": "node --experimental-strip-types tests/player-switching.test.ts",
+    "test:keeper-possession": "node --experimental-strip-types tests/keeper-possession.test.ts",
+    "test:attack-deliveries": "node --experimental-strip-types tests/attack-and-deliveries.test.ts",
+    "test:defence-report": "node --experimental-strip-types tests/defence-and-report.test.ts",
+    "test:controller-connection": "node tests/controller-connection.test.mjs",
+    "test:controller-usb": "node tests/controller-usb.test.mjs",
+    "test:controller-touch": "node tests/controller-touch.test.mjs",
+    "assets:athlete": "node tools/prepare-athlete.mjs",
+    "assets:gameplay": "node tools/prepare-playable-athlete.mjs",
+    "assets:turf": "node tools/prepare-turf.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "three": "^0.187.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/three": "^0.187.0",
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}
