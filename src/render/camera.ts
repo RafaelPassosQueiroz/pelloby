@@ -1,10 +1,20 @@
 import * as T from 'three';
-import {clamp} from '../game/math.ts';
+import {clamp,norm} from '../game/math.ts';
 import {VISUAL as V} from './visual-config.ts';
 export class BroadcastCamera {
  camera=new T.PerspectiveCamera(V.camera.fov,1,.12,360);target=new T.Vector3();position=new T.Vector3();look=new T.Vector3(0,.6,0);private velocity=new T.Vector2();private lastBall=new T.Vector2();private instantaneous=new T.Vector2();private initialized=false;
+ private inputScreen=new T.Vector3();private inputRay=new T.Vector3();
  constructor(){this.camera.position.set(0,V.camera.height,V.camera.distance);this.camera.lookAt(this.look);}
  resize(w:number,h:number){this.camera.aspect=w/h;this.camera.updateProjectionMatrix();}
+ screenToPitch(horizontal:number,vertical:number,at:{x:number;z:number}=this.look){
+  // Projeta o gesto a partir da posição do atleta, respeitando a câmera e a perspectiva.
+  const camera=this.camera;camera.updateMatrixWorld();this.inputScreen.set(at.x,0,at.z).project(camera);
+  this.inputScreen.x+=horizontal*.08/camera.aspect;this.inputScreen.y-=vertical*.08;
+  this.inputRay.set(this.inputScreen.x,this.inputScreen.y,.5).unproject(camera).sub(camera.position);
+  if(this.inputRay.y>=-.00001)return norm(horizontal,vertical);
+  const distance=-camera.position.y/this.inputRay.y;
+  return norm(camera.position.x+this.inputRay.x*distance-at.x,camera.position.z+this.inputRay.z*distance-at.z);
+ }
  update(ball:{x:number;y:number;z:number},dt:number,mode:'broadcast'|'menu'|'replay'='broadcast',time=0){
   if(!this.initialized){this.lastBall.set(ball.x,ball.z);this.initialized=true;}
   this.instantaneous.set((ball.x-this.lastBall.x)/Math.max(dt,.005),(ball.z-this.lastBall.y)/Math.max(dt,.005)).clampLength(0,20);this.velocity.lerp(this.instantaneous,1-Math.exp(-dt*2));this.lastBall.set(ball.x,ball.z);

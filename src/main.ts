@@ -22,11 +22,15 @@ ui.onSkipReplay=skipReplay;input.onSkipReplay=skipReplay;
 input.isAttacking=()=>!!match&&match.attackingPlay;
 input.hasPossession=()=>!!match&&match.ball.owner===match.selected;
 input.canSwitch=()=>!!match&&match.canSwitch;
+input.facing=()=>match?.controlled.angle??0;
+input.screenToPitch=(x,z)=>renderer.camera.screenToPitch(x,z,match?.controlled??renderer.camera.look);
+input.controlledPlayer=()=>match?.selected??-1;
+input.canDuel=()=>!!match&&match.phase==='live'&&!match.paused&&match.ball.heldBy===null;
 input.onSwitchPlayer=()=>{if(match&&screen==='play'&&match.canSwitch){match.switchPlayer();hudElapsed=1;}};
 input.isGameplayActive=()=>screen==='play'&&!!match&&!match.paused&&['live','restart','kickoff'].includes(match.phase);
 if(new URLSearchParams(location.search).get('controle')==='1')void import('./controller/host.ts').then(({PhoneHost})=>{
  phoneHost=new PhoneHost({
-  getState:():GameState=>({screen,paused:!!match?.paused,attacking:input.isAttacking(),phase:match?.phase??'',player:match?TEAMS[match.controlled.team].players[match.controlled.slot].short:'',club:match?TEAMS[match.human].short:'',homeScore:match?.score[0]??0,awayScore:match?.score[1]??0,remaining:match?.remaining??300,maxChargeMs:C.action.maxCharge*1000,canSwitch:match?.canSwitch??false,restartKind:match?.restart?.kind??'',keeperHands:!!match&&match.keeperHolding?.team===match.human,keeperSeconds:match?.keeperHoldRemaining??0}),
+  getState:():GameState=>({screen,paused:!!match?.paused,attacking:input.isAttacking(),phase:match?.phase??'',player:match?TEAMS[match.controlled.team].players[match.controlled.slot].short:'',club:match?TEAMS[match.human].short:'',homeScore:match?.score[0]??0,awayScore:match?.score[1]??0,remaining:match?.remaining??300,maxChargeMs:C.action.maxCharge*1000,canSwitch:match?.canSwitch??false,restartKind:match?.restart?.kind??'',keeperHands:!!match&&match.keeperHolding?.team===match.human,keeperSeconds:match?.keeperHoldRemaining??0,controlledId:match?.selected??-1,hasPossession:input.hasPossession(),duelAllowed:input.canDuel()}),
   onInput:frame=>input.acceptRemote(frame),
   onDisconnect:()=>{input.remote.disconnect();if(match&&!match.paused&&screen==='play')pause();},
   onEnableAudio:()=>{void audio.start();},
@@ -46,7 +50,7 @@ window.addEventListener('blur',()=>{if(match&&!match.paused&&screen==='play')pau
 function loop(now:number){
  const dt=Math.min((now-last)/1000,.15);last=now;
  phoneHost?.tick(now);
- if(match&&screen==='play'&&!match.paused){accumulator+=dt;let command=accumulator>=C.match.step?input.sample():{x:0,z:0,sprint:false};while(accumulator>=C.match.step){match.step(C.match.step,command);command={...command,action:undefined,switchPlayer:false};accumulator-=C.match.step;}
+ if(match&&screen==='play'&&!match.paused){accumulator+=dt;let command=accumulator>=C.match.step?input.sample():{x:0,z:0,sprint:false};while(accumulator>=C.match.step){match.step(C.match.step,command);command={...command,action:undefined,skill:undefined,switchPlayer:false};accumulator-=C.match.step;}
   for(const e of match.drainEvents())audio.event(e);
   if(match.phase==='ended'){screen='end';input.enabled=false;ui.end(match);audio.stop();}
  }

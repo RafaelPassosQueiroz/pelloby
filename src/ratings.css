@@ -1,0 +1,16 @@
+.rated-roster{display:flex;flex-direction:column;text-align:left;gap:0;color:#d8e5d6;font-style:normal;letter-spacing:0;font-family:"Segoe UI",Arial,sans-serif}
+.athlete-card{display:block;padding:11px 0;border-top:1px solid #adbfaa26}
+.athlete-heading{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.athlete-overall{display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;width:37px;height:38px;background:#d6ecab14;border:1px solid #d6ecab44;color:#d6ecab;border-radius:3px}
+.athlete-overall>b{font-size:20px;line-height:1;font-weight:650;font-variant-numeric:tabular-nums}.athlete-overall>small{font-size:6px;letter-spacing:1px;margin-top:3px}
+.athlete-name{display:flex;flex-direction:column;gap:4px;min-width:0}.athlete-name>strong{font-size:13px;font-weight:600;line-height:1.2}.athlete-name>small{font-size:9px;font-weight:400;color:#9bb0a5}
+.athlete-attributes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.athlete-attribute{position:relative;display:flex;align-items:center;justify-content:space-between;gap:3px;padding-bottom:5px;border-bottom:2px solid #78967c25;font-variant-numeric:tabular-nums}
+.athlete-attribute>small{font-size:8px;color:#a9bbae;letter-spacing:.3px}.athlete-attribute>b{font-size:11px;font-weight:600;color:#e0ebd6}
+.athlete-attribute>i{position:absolute;left:0;bottom:-2px;width:var(--rating);height:2px;background:#b0cc8e99}
+.selection-screen .team-crest{width:54px;height:62px;margin:4px auto}.selection-screen .team-card h3{font-size:25px}.selection-screen .team-formation{margin:7px 0 17px}.selection-screen .team-card{vertical-align:top}.selection-screen .team-grid{max-width:1020px;align-items:start}.selection-screen .control-guide{max-width:1020px}
+.pad-menu:has(.pad-rated-teams){overflow-y:auto;touch-action:pan-y;align-items:start}.pad-menu:has(.pad-rated-teams)>div{width:100%;max-width:850px}
+.pad-rated-teams{align-items:flex-start}.pad-menu .pad-rated-teams>button{width:50%;padding:13px 16px;background:#20363a;border:1px solid #859f8b4a!important;color:#e0ead8;touch-action:pan-y}
+.pad-rated-teams>button>strong{display:block;margin:0 0 12px;font-size:17px}.pad-rated-teams .athlete-name>strong{font-size:11px}.pad-rated-teams .athlete-name>small{font-size:8px}.pad-rated-teams .athlete-attributes{gap:7px}.pad-rated-teams .athlete-card{padding:9px 0}.pad-rated-teams .athlete-attribute>small{font-size:7px}.pad-rated-teams .athlete-attribute>b{font-size:10px}.pad-rated-teams .athlete-overall{width:31px;height:33px}.pad-rated-teams .athlete-overall>b{font-size:18px}
+@media(max-width:850px){.athlete-attributes{gap:7px}.athlete-attribute>small{font-size:7px}.athlete-name>strong{font-size:12px}.selection-screen .team-card{padding-left:18px;padding-right:18px}}
+@media(max-width:620px){.pad-menu .pad-rated-teams>button{padding:10px}.pad-rated-teams{gap:9px}.pad-rated-teams .athlete-attributes{gap:5px}.pad-rated-teams .athlete-attribute{display:flex;flex-direction:column;gap:1px}.pad-rated-teams .athlete-name>strong{font-size:10px}}

@@ -1,6 +1,6 @@
-# Controle pelo celular — versão 2.10.0
+# Controle pelo celular — ABXY e gestos
 
-O celular funciona como um controle sem fio: joystick analógico, quatro botões de ação, corrida, troca de jogador e pausa. O jogo e seus gráficos continuam no navegador do computador. O teclado continua disponível.
+O celular funciona como um controle sem fio: joystick analógico, cruz ABXY maior e dois botões nos cantos da direita. Proteger/marcar fica acima de B; correr fica abaixo de B. Não há botão separado de técnica. A troca continua em A quando não há posse. O jogo e seus gráficos continuam no navegador do computador. O teclado continua disponível. A seleção no celular também mostra overall e qualidades dos dez atletas; detalhes em [X1-E-ATRIBUTOS.md](X1-E-ATRIBUTOS.md).
 
 **Alternativa por cabo para Android:** use **Jogar com celular USB.cmd**. Ela não depende do Wi-Fi; veja [CONTROLE-USB.md](CONTROLE-USB.md).
 
@@ -30,8 +30,17 @@ Para ouvir os efeitos, clique uma vez em **Ativar áudio do jogo** no computador
 | B, à direita | Chute | Desarme frontal |
 | X, à esquerda | Passe alto/cruzamento | Carrinho |
 | Y, em cima | Passe em profundidade | Sem ação |
-| Corrida, no centro de ABXY | Segurar para correr | Segurar para correr |
+| Proteger / Marcar, acima de B e à direita de Y | Segurar: proteger a bola | Segurar: marcar |
+| Corrida, abaixo de B e à direita de A | Segurar para correr | Segurar para correr |
 | Pausa, no topo | Pausar/continuar | Igual |
+
+**DRIBLE PELOS ABXY:** com a bola, toque em um botão e arraste até outro ABXY. O jogo cancela o passe/chute inicial e executa só o corte na direção do gesto. Tocar sem arrastar conserva a ação normal. O joystick esquerdo controla apenas a movimentação; não há dash. **PROTEGER/MARCAR:** segure para proteger a bola no ataque ou acompanhar o portador de frente na defesa. O contato corporal ocorre pelo movimento normal ao disputar espaço, sem botão dedicado, e nunca gera falta, inclusive por trás. Nas cobranças e com a bola nas mãos, estes controles ficam desativados.
+
+Durante a técnica e por um instante na saída, jogadores com alto DRI mantêm a bola mais difícil de desarmar. O defensor precisa acertar um contato mais próximo e o momento do bote; DEF ajuda nessa disputa. Se a bola ficar esticada à frente, ela volta a ficar mais exposta. O drible não impede um desarme preciso.
+
+**X na defesa também intercepta passes.** Durante a janela ativa do carrinho, a perna bloqueia a trajetória de bolas próximas ao chão. Se houver condições de dominar, o defensor mantém a posse enquanto se recupera; uma bola muito forte pode desviar. Bolas altas passam acima da perna. A preparação, recuperação, proteção das mãos do goleiro e faltas por trás continuam presentes.
+
+O jogador selecionado também pode dominar um passe adversário só ao se posicionar na trajetória; não precisa apertar bote ou carrinho. A área de interceptação dele é maior que a margem automática usada pelos bots.
 
 **Y em campo:** a enfiada perde um pouco de velocidade perto da recepção e continua após passar pelo alvo; pode sair se ninguém dominar. **X:** com o corpo apontado ao destinatário, alcança também companheiros distantes. Sem direção, mantém o apoio próximo como padrão.
 
@@ -52,7 +61,7 @@ Para ouvir os efeitos, clique uma vez em **Ativar áudio do jogo** no computador
 
 O contador de **cinco segundos** aparece na tela do PC e no topo do controle. A direção orienta o corpo para repor; a condução começa após Y. Enquanto segura nas mãos, a bola fica protegida contra desarmes e carrinhos. Depois de colocá-la nos pés, o goleiro pode ser desarmado normalmente. Ao esgotar o prazo, sai um passe automático. Pausar congela a contagem. O goleiro adversário segue a mesma proteção e repõe por IA antes do limite.
 
-Os quatro botões de ação estão maiores, com **CORRER no centro** entre Y, A, X e B. O tamanho se adapta à altura da tela na horizontal. A corrida exige manter o dedo pressionado em **CORRER**. Ao soltar, termina com a desaceleração normal. Joystick, corrida e ações aceitam dedos independentes: tocar ou soltar o passe não cancela o movimento ou o botão de corrida que continuam pressionados. A resistência continua limitando o esforço do jogador. O joystick mantém intensidade analógica, inclusive em diagonais.
+Os botões ABXY cresceram e foram movidos para a direita. Proteger/marcar e **CORRER** ocupam os cantos superior e inferior à direita da cruz, sem uma coluna de três controles. A corrida exige manter o dedo pressionado em **CORRER**. Ao soltar, termina com a desaceleração normal. Joystick, corrida e ações aceitam dedos independentes: tocar ou soltar o passe não cancela o movimento ou o botão de corrida que continuam pressionados. A resistência continua limitando o esforço do jogador. O joystick mantém intensidade analógica, inclusive em diagonais.
 
 **Sem a bola, A troca imediatamente por proximidade.** O primeiro toque seleciona o jogador de linha mais próximo; se já for ele, avança ao segundo. Novos toques percorrem segundo, terceiro e quarto, reiniciando o ciclo. A ordem independe da direção do joystick e não exige um intervalo entre cliques. O comando é enviado no pressionamento e aplicado assim que chega ao PC. O botão antigo no topo foi retirado; K/Q fazem a mesma troca no teclado.
 
@@ -97,6 +106,7 @@ npm run controller -- --open --port 4175
 - `controle.html` e `src/controller/controller.ts`: página móvel, multitouch, joystick, menus, botões, conexão e reconexão. Essa página não carrega o Three.js nem renderiza a partida.
 - `src/controller/controller.css` e `layout.css`: disposição horizontal, botão de corrida junto de ABXY e adaptação ao tamanho da tela.
 - `src/controller/touch-buttons.ts`: estados e duração de cada dedo, sem cancelar os demais.
+- `src/controller/skill-gesture.ts`: toque, deslizamento, cancelamento e identificação do atleta com posse.
 - `src/controller/protocol.ts`: mensagens e mapeamento dos botões.
 - `src/controller/remote-input.ts`: conversão dos comandos em ações do jogo, intensidade analógica e carga.
 - `src/controller/host.ts` e `host.css`: conexão do navegador do PC, QR Code, envio do contexto e pausa por desconexão.

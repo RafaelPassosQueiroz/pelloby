@@ -1,6 +1,7 @@
 import {CONFIG as C,type TeamId} from '../config.ts';
 import {clamp,dist,segmentDistance} from './math.ts';
 import type {Ball,InputFrame,Player,Restart} from './types.ts';
+import {profileFor,type KeeperRatings} from '../ratings.ts';
 
 type Point={x:number;z:number};
 interface Anchor extends Point {minX:number;maxX:number;minZ:number;maxZ:number;roam?:number;spacing?:number;}
@@ -17,15 +18,15 @@ function attackingAnchor(slot:number,bx:number,bz:number):Anchor{
  return {x:clamp(bx+P.pivotAhead,-2,17),z:clamp(bx>9&&Math.abs(bz)>4?bz*.18:-bz*.22,-2.2,2.2),minX:clamp(bx+2,-5,15),maxX:17.5,minZ:-3.8,maxZ:3.8};
 }
 function defensiveAnchor(p:Player,players:Player[],ball:Point,chaser:number,assignedMark?:Player):Anchor{
- const dir=direction(p.team),bx=ball.x*dir,bz=ball.z*dir;
- const markX=assignedMark?(assignedMark.x+assignedMark.vx*C.ai.defence.markLookAhead)*dir:undefined,markZ=assignedMark?(assignedMark.z+assignedMark.vz*C.ai.defence.markLookAhead)*dir:undefined;
+ const dir=direction(p.team),bx=ball.x*dir,bz=ball.z*dir,lookAhead=C.ai.defence.markLookAhead*(.35+profileFor(p).skills.anticipation*.01);
+ const markX=assignedMark?(assignedMark.x+assignedMark.vx*lookAhead)*dir:undefined,markZ=assignedMark?(assignedMark.z+assignedMark.vz*lookAhead)*dir:undefined;
  const limit=Math.max(-18.9,Math.min(bx-P.defensiveBallGap,markX!==undefined?markX-P.goalSideGap:14)),roam=assignedMark?C.ai.defence.markRoam:2;
  if(p.slot===1)return {x:clamp(Math.min(bx-5,markX!==undefined?markX-P.goalSideGap-1:Infinity),-18.9,Math.min(-3.5,limit)),z:clamp((markZ??bz)*.35,-3,3),minX:-18.9,maxX:limit,minZ:-4,maxZ:4,roam};
  if(p.slot===2||p.slot===3){
   const side=p.slot===2?1:-1;let x=clamp(bx-3,-15,9),z=side*P.defensiveWidth+clamp(bz*.14,-1,1),mark=assignedMark,score=Infinity;
   if(!mark)for(const q of players){if(q.team===p.team||q.slot===0||q.z*dir*side<1)continue;const value=(q.x*dir-x)**2+(q.z*dir-z)**2;if(value<score){score=value;mark=q;}}
-  if(mark){x=(mark.x+mark.vx*C.ai.defence.markLookAhead)*dir-P.goalSideGap;z=clamp((mark.z+mark.vz*C.ai.defence.markLookAhead)*dir,-10.5,10.5);}
-  const maxX=Math.max(-18.9,Math.min(limit,mark?(mark.x+mark.vx*C.ai.defence.markLookAhead)*dir-P.goalSideGap:limit));
+  if(mark){x=(mark.x+mark.vx*lookAhead)*dir-P.goalSideGap;z=clamp((mark.z+mark.vz*lookAhead)*dir,-10.5,10.5);}
+  const maxX=Math.max(-18.9,Math.min(limit,mark?(mark.x+mark.vx*lookAhead)*dir-P.goalSideGap:limit));
   return {x:clamp(x,-18.9,maxX),z,minX:-18.9,maxX,minZ:mark?clamp(z-1.6,-10.5,10.5):side>0?4.2:-10.5,maxZ:mark?clamp(z+1.6,-10.5,10.5):side>0?10.5:-4.2,roam};
  }
  const covering=chaser>=0&&players[chaser].slot===1;
@@ -101,12 +102,14 @@ export class TacticalPlanner {
    if(this.defending[team])this.assignMarks(team as TeamId,players,owner?.id??receiver?.id??-1);
    for(let slot=0;slot<5;slot++){
     const p=players[team*5+slot],target=this.targets[p.id];
-    if(slot===0){target.x=-dir*18.5+dir*clamp((ball.x*dir+17)*.055,0,1.2);target.z=clamp(ball.z*.38,-1.8,1.8);if(restart?.kind==='PÊNALTI'&&restart.team!==team)target.x=-dir*(C.pitch.length/2-.25);continue;}
+    if(slot===0){const pos=(profileFor(p).ratings as KeeperRatings).POS/99;target.x=-dir*18.5+dir*clamp((ball.x*dir+17)*(.04+pos*.016),0,1.2);target.z=clamp(ball.z*(.28+pos*.11),-1.8,1.8);if(restart?.kind==='PÊNALTI'&&restart.team!==team)target.x=-dir*(C.pitch.length/2-.25);continue;}
     if(p.id===owner?.id||p.id===restart?.taker){target.x=p.x;target.z=p.z;this.assigned[p.id]=1;continue;}
     if(p.id===this.chaser[team]){
-     const anticipation=this.defending[team]&&owner?C.ai.defence.carrierLookAhead*Math.min(1,dist(p,owner)/4):0;
-     target.x=clamp(this.defending[team]&&(owner||receiver)?focus.x+(owner?.vx??0)*anticipation-dir*C.defending.pressStandOff:receiver?.id===p.id?ball.targetX:ball.x,-19,19);
-     target.z=clamp(receiver?.id===p.id?ball.targetZ:focus.z+(owner?.vz??0)*anticipation,-11.5,11.5);this.assigned[p.id]=1;continue;
+     const read=profileFor(p).skills.anticipation/99,anticipation=this.defending[team]&&owner?C.ai.defence.carrierLookAhead*Math.min(1,dist(p,owner)/4)*(.35+read*.85):0,standOff=C.defending.pressStandOff+(75-profileFor(p).skills.marking)*.007;
+     // Lê corpo e bola observados. Uma finta pode deslocar a previsão, sem ler o comando futuro.
+     const bodyWeight=owner?.duel.skill?1-read*.65:1,vx=(owner?.vx??0)*bodyWeight+ball.vx*(1-bodyWeight),vz=(owner?.vz??0)*bodyWeight+ball.vz*(1-bodyWeight);
+     target.x=clamp(this.defending[team]&&(owner||receiver)?focus.x+vx*anticipation-dir*standOff:receiver?.id===p.id?ball.targetX:ball.x,-19,19);
+     target.z=clamp(receiver?.id===p.id?ball.targetZ:focus.z+vz*anticipation,-11.5,11.5);this.assigned[p.id]=1;continue;
     }
     const anchor=restart?restartAnchor(p,players,restart):own?attackingAnchor(slot,ball.x*dir,ball.z*dir):defensiveAnchor(p,players,ball,this.chaser[team],this.marks[p.id]>=0?players[this.marks[p.id]]:undefined);
     this.chooseSpace(p,anchor,players,ball,own||restart?.team===team);this.assigned[p.id]=1;

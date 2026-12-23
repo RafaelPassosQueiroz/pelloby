@@ -5,6 +5,7 @@ import type {TacticalPlanner} from './tactics.ts';
 import {pointedTeammate,receivingMovement} from './passing.ts';
 import {canTackle} from './defending.ts';
 import {shootingChance} from './attacking.ts';
+import {profileFor} from '../ratings.ts';
 export const direction=(team:number)=>team===0?1:-1;
 export const FORMATION=[[-18,0],[-10,0],[-4,7],[-4,-7],[2,0]];
 
@@ -24,12 +25,13 @@ export function bestOutlet(p:Player,players:Player[]){
   if(q.team!==p.team||q.id===p.id||q.slot===0)continue;const d=dist(p,q);if(d<2.4||d>25)continue;
   const dir=direction(p.team),risk=laneRisk(p,q,players),clear=risk.blocked===0&&risk.nearest>1.35,progress=(q.x-p.x)*dir;
   const gain=p.slot!==0&&p.x*dir>3?Math.max(0,Math.min(6,Math.hypot(20*dir-p.x,p.z)-Math.hypot(20*dir-q.x,q.z)))*C.ai.attack.progressBonus:0;
-  const score=Math.min(progress,10)*.17-Math.abs(d-8)*.2+Math.min(risk.nearest,4)*.7-risk.blocked*5-(risk.nearest<1.4?4:0)+gain;
+  const vision=profileFor(p).skills.vision/99;
+  const score=Math.min(progress,10)*(.11+vision*.08)-Math.abs(d-8)*.2+Math.min(risk.nearest,4)*(.4+vision*.4)-risk.blocked*(3+vision*2)-(risk.nearest<1.4?4:0)+gain;
   if(!best||(clear&&!best.clear)||(clear===best.clear&&score>best.score))best={player:q,clear,distance:d,score};
  }return best;
 }
 export function aiIntent(p:Player,players:Player[],ball:Ball,time:number,tactics:TacticalPlanner):InputFrame{
- const dir=direction(p.team),owner=ball.owner===null?undefined:players[ball.owner],own=owner?.team===p.team;
+ const dir=direction(p.team),owner=ball.owner===null?undefined:players[ball.owner],own=owner?.team===p.team,skills=profileFor(p).skills;
  if(ball.heldBy===p.id){
   const outlet=bestOutlet(p,players),ready=p.possessionTime>=C.goalkeeping.aiHandRelease;
   return {x:ready&&outlet?outlet.player.x-p.x:0,z:ready&&outlet?outlet.player.z-p.z:0,sprint:false,...(outlet?{faceX:outlet.player.x-p.x,faceZ:outlet.player.z-p.z}:{}),...(ready&&outlet?{action:'pass' as const,power:clamp(outlet.distance/18,.3,.85)}:{})};
@@ -47,13 +49,28 @@ export function aiIntent(p:Player,players:Player[],ball:Ball,time:number,tactics
   const outlet=front||dgoal<C.ai.shootDistance||p.possessionTime>C.ai.passInterval?bestOutlet(p,players):undefined;
   const receiver=outlet?.clear?shootingChance(outlet.player,players):undefined;
   const betterFinish=outlet?.clear&&receiver?.good&&(!chance.good||dgoal-receiver.distance>C.ai.attack.finishDistanceGain||receiver.opening-chance.opening>C.ai.attack.finishOpeningGain);
-  const ready=p.possessionTime>=C.ai.attack.decisionDelay&&p.cooldown<=0;
+  const ready=p.possessionTime>=C.ai.attack.decisionDelay*(1.3-skills.vision*.004)&&p.cooldown<=0;
   if(ready&&chance.good&&!betterFinish)return {x:dir,z:clamp(-p.z*.07,-.65,.65),sprint:false,action:'shot',power:clamp(.45+dgoal*.027,.5,.88)};
+  const skillReady=ready&&time>p.duel.nextSkillTime&&p.duel.skillCooldown<=0&&p.stamina>.22&&p.possessionTime>.45;
+  if(skillReady&&!betterFinish&&front&&nearest&&distance>1.3&&distance<2.2&&skills.agility-profileFor(nearest).skills.marking>8&&Math.sin(time*.9+p.id)>.25){
+   return {x:dir,z:0,sprint:false,skill:(p.z-nearest.z)*dir>=0?'cutLeft':'cutRight'};
+  }
   if(outlet&&p.cooldown<=0&&((ready&&betterFinish)||((front||p.possessionTime>C.ai.passInterval)&&(outlet.clear||p.possessionTime>C.ai.passInterval+1.2))))return {x:outlet.player.x-p.x,z:outlet.player.z-p.z,sprint:false,action:(outlet.player.x-p.x)*dir>8&&outlet.clear?'through':'pass',power:clamp(outlet.distance/18,.25,.85)};
   const evade=front&&nearest?(p.z>=nearest.z?1:-1)*2:0,targetZ=p.z*.55+evade+Math.sin(time*.7+p.id)*.45,u=norm(18*dir-p.x,targetZ-p.z);
+  if(nearest&&distance<1.05&&distance>.65&&!canTackle(nearest,p,ball)&&p.possessionTime>.25)return {...u,sprint:false,body:true};
+  if(skillReady){
+   if(front&&nearest&&distance>1.25&&distance<2.8&&skills.agility>70){
+    const side=(p.z-nearest.z)*dir>=0?'cutLeft':'cutRight';
+    return {...u,sprint:false,skill:Math.sin(time*1.7+p.id)>.65?'stepoverRight':side};
+   }
+   if(!front&&distance>4.2&&dgoal>11&&Math.abs(p.z)<8&&skills.sprint>87&&p.possessionTime>1.1)return {...u,sprint:true,skill:'touch'};
+  }
   return {...u,sprint:!front};
  }
  const movement=tactics.movement(p,players);
- if(owner&&!own&&p.id===tactics.chaser[p.team]&&p.cooldown<=0&&canTackle(p,owner,ball))return {...movement,sprint:false,action:'tackle'};
+ if(owner&&!own&&ball.heldBy===null&&p.id===tactics.chaser[p.team]){
+  if(p.cooldown<=0&&p.duel.tackleRecovery<=0&&canTackle(p,owner,ball))return {...movement,sprint:false,action:'tackle'};
+  if(dist(p,owner)<2.15){const frontal=(Math.sin(owner.angle)*(p.x-owner.x)+Math.cos(owner.angle)*(p.z-owner.z))/(dist(p,owner)||1);if(frontal<-.15&&Math.hypot(owner.vx,owner.vz)>2.2)return {...movement,sprint:true};return {...movement,sprint:false,marking:true,body:p.cooldown<=0&&dist(p,owner)<.94&&p.duel.bodyCooldown<=0&&frontal>=-.35};}
+ }
  return movement;
 }

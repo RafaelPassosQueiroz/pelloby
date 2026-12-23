@@ -11,6 +11,9 @@ import {assistedKeeperIntent,keeperCatchPoint,prepareShot,type ShotFlight} from 
 import {MatchReport} from './report.ts';
 import {anchorKeeperBall} from './keeper-possession.ts';
 import {shootingChance} from './attacking.ts';
+import {slideContact,type SlideContact} from './slide-interception.ts';
+import {profileFor,executionQuality} from '../ratings.ts';
+import {beginDribble,bodyContact,cancelDribble,clearDuel,duelMovement,isCut,newDuelState,shieldOffset,tickDuel} from './duels.ts';
 import type {Action,Ball,InputFrame,MatchEvent,Phase,Player,Restart,RestartKind,Snapshot} from './types.ts';
 
 export const EMPTY_INPUT:InputFrame={x:0,z:0,sprint:false};
@@ -26,11 +29,12 @@ export class Match {
  private tactics=new TacticalPlanner();
  private quickControlPlayer:number|null=null;private manualX=0;private manualZ=0;
  private manualSelection=false;private switchOrder:number[]=[];private switchIndex=-1;private switchPlay='';
- private slides=new Map<number,{age:number}>();
+ private slides=new Map<number,{age:number;x:number;z:number}>();
+ private tackles=new Map<number,{age:number;victim:number}>();
  private queuedKick:{player:number;action:Action;power:number;aim:{x:number;z:number};expires:number}|null=null;
  private cornerKick:InputFrame|null=null;
  constructor(human:TeamId){this.human=human;this.selected=human*5+4;
-  for(let team=0;team<2;team++)for(let slot=0;slot<5;slot++)this.players.push({id:team*5+slot,team:team as TeamId,slot,x:0,z:0,vx:0,vz:0,angle:team===0?Math.PI/2:-Math.PI/2,stamina:1,cooldown:0,anim:'run',animTime:0,possessionTime:0,possessionGuard:0,intentX:0,intentZ:0,controlTime:0,controlDuration:0});
+  for(let team=0;team<2;team++)for(let slot=0;slot<5;slot++)this.players.push({id:team*5+slot,team:team as TeamId,slot,x:0,z:0,vx:0,vz:0,angle:team===0?Math.PI/2:-Math.PI/2,stamina:1,cooldown:0,anim:'run',animTime:0,possessionTime:0,possessionGuard:0,intentX:0,intentZ:0,controlTime:0,controlDuration:0,duel:newDuelState()});
   this.setupKickoff(human);
  }
  get controlled(){return this.players[this.selected];}
@@ -42,7 +46,7 @@ export class Match {
  get pointedReceiver(){const owner=this.ball.owner===null?undefined:this.players[this.ball.owner];return owner?.team===this.human?assistedTeammate(owner,this.players,{x:Math.sin(owner.angle),z:Math.cos(owner.angle)},length(this.manualX,this.manualZ)<.1):undefined;}
  cancelQueuedKick(){this.queuedKick=null;this.cornerKick=null;}
  skipReplay(){if(this.paused||this.phase!=='replay')return false;this.setupKickoff((1-this.lastScorer) as TeamId);return true;}
- snapshot():Snapshot{return {players:this.players.map(p=>({x:p.x,z:p.z,angle:p.angle,anim:p.anim,animTime:p.animTime,speed:length(p.vx,p.vz),action:p.action,vx:p.vx,vz:p.vz,controlDuration:p.controlDuration})),ball:{x:this.ball.x,y:this.ball.y,z:this.ball.z}};}
+ snapshot():Snapshot{return {players:this.players.map(p=>({x:p.x,z:p.z,angle:p.angle,anim:p.anim,animTime:p.animTime,speed:length(p.vx,p.vz),action:p.action,vx:p.vx,vz:p.vz,controlDuration:p.controlDuration,skill:p.duel.skill?{...p.duel.skill}:null,marking:p.duel.marking,shielding:p.duel.shielding})),ball:{x:this.ball.x,y:this.ball.y,z:this.ball.z}};}
  get replaySnapshot():Snapshot{
   if(!this.replayFrames.length)return this.snapshot();
   const f=clamp(1-this.phaseTime/C.match.replay,0,1)*(this.replayFrames.length-1),index=Math.floor(f),a=this.replayFrames[index],b=this.replayFrames[Math.min(index+1,this.replayFrames.length-1)],t=f-index,lerp=(x:number,y:number)=>x+(y-x)*t;
@@ -53,8 +57,8 @@ export class Match {
   this.cornerKick=null;
   this.ball.heldBy=null;this.keeperHoldRemaining=0;
   this.resetSelectionCycle();
-  this.queuedKick=null;this.quickControlPlayer=null;this.slides.clear();this.shot=null;
-  for(const p of this.players){const f=FORMATION[p.slot],d=direction(p.team);p.x=f[0]*d;p.z=f[1]*d;if(p.slot===4)p.x=-d*3;p.vx=p.vz=0;p.angle=d*Math.PI/2;p.anim='run';p.animTime=0;p.cooldown=0.25;p.possessionTime=0;p.possessionGuard=0;cancelReception(p);}
+  this.queuedKick=null;this.quickControlPlayer=null;this.slides.clear();this.tackles.clear();this.shot=null;
+  for(const p of this.players){clearDuel(p);const f=FORMATION[p.slot],d=direction(p.team);p.x=f[0]*d;p.z=f[1]*d;if(p.slot===4)p.x=-d*3;p.vx=p.vz=0;p.angle=d*Math.PI/2;p.anim='run';p.animTime=0;p.cooldown=0.25;p.possessionTime=0;p.possessionGuard=0;cancelReception(p);}
   const taker=this.players[team*5+4];taker.x=-direction(team)*0.65;taker.z=0;
   Object.assign(this.ball,{x:0,y:C.ball.radius,z:0,vx:0,vy:0,vz:0,spin:0,lastTouch:taker.id,owner:taker.id,lock:0});clearPass(this.ball);
   this.phase='kickoff';this.phaseTime=C.match.kickoffDelay;this.restart={kind:'SAÍDA DE BOLA',team,x:0,z:0,taker:taker.id,wait:0};this.history=[];
@@ -84,6 +88,7 @@ export class Match {
   this.remaining=Math.max(0,this.remaining-dt);
   if(this.remaining===0){this.phase='ended';this.events.push({type:'end'});return;}
   this.keeperHoldRemaining=this.ball.heldBy===null?0:Math.max(0,this.keeperHoldRemaining-dt);
+  if(this.shot)this.shot.age+=dt;
   this.idleTime=length(input.x,input.z)>0.01?0:this.idleTime+dt;
   if(this.ball.receiver!==null){this.ball.passTime-=dt;if(this.ball.passTime< -1.5)clearPass(this.ball);}
   if(this.ball.owner!==null)this.possession[this.players[this.ball.owner].team]+=dt;
@@ -108,12 +113,14 @@ export class Match {
   this.flushQueuedKick();
   for(const {p,command,human} of instructions){if(p.id===acted||p.id===manualActed||!command.action||this.actionLocked(p))continue;this.perform(p,command.action,command.power??.45,command,human);if(this.phase!=='live')return;}
   if(this.ball.heldBy!==null&&this.keeperHoldRemaining<=0)this.autoKeeperRelease();
+  this.updateTackles(dt);this.updateBodyContacts();if(this.phase!=='live')return;
   this.updateSlides(dt);if(this.phase!=='live')return;
   // Uma falta encerra este passo: preserva a posição da bola na reposição.
   if(this.phase!=='live')return;
   collidePlayers(this.players,this.events);
   this.controlBall(dt);
   brakeThroughBall(this.ball,this.players,dt);const previous={...this.ball};integrateBall(this.ball,dt,this.events);
+  this.interceptSlides(previous);
   if(this.shot){const keeper=this.players[(1-this.shot.team)*5],point=keeperCatchPoint(this.shot,keeper,previous,this.ball);if(point)this.catchShot(keeper,point);}
   // Domina quem entrou no alcance neste passo antes de calcular um eventual rebote.
   this.controlBall(0);
@@ -124,19 +131,34 @@ export class Match {
   if(!this.manualSelection&&this.idleTime>1.5&&this.canSwitch&&dist(this.controlled,this.ball)>9){const p=this.nearest(this.human);if(dist(p,this.ball)+5<dist(this.controlled,this.ball))this.selected=p.id;}
  }
  private movePlayer(p:Player,dt:number,command:InputFrame,human=false,actions=true){
+  const profile=profileFor(p),physical=profile.physical;tickDuel(p,this.ball,dt);
   p.cooldown=Math.max(0,p.cooldown-dt);p.possessionGuard=Math.max(0,p.possessionGuard-dt);p.animTime+=dt;
   if(this.ball.owner!==p.id){cancelReception(p);p.possessionGuard=0;}
   if(p.anim==='control'&&p.controlTime<=0){p.anim='run';p.animTime=0;}
-  if(p.anim!=='run'&&p.anim!=='control'&&p.anim!=='hold'&&p.animTime>(p.anim==='slide'?C.defending.slideRecovery:p.anim==='fall'?.95:p.anim==='save'?.85:.55)){p.anim='run';p.animTime=0;}
-  const hands=this.ball.heldBy===p.id,moving=length(command.x,command.z),u=norm(command.x,command.z),quickControl=this.quickControlPlayer===p.id&&this.ball.owner===p.id&&this.ball.y<=C.control.quickPlayHeight,sprint=!hands&&command.sprint&&p.stamina>.06&&moving>.1&&(p.controlTime<=0||quickControl);
-  p.stamina=clamp(p.stamina+(sprint?-C.player.staminaDrain:C.player.staminaRecovery)*dt,0,1);
+  if(p.anim!=='run'&&p.anim!=='control'&&p.anim!=='hold'&&p.anim!=='dribble'&&p.anim!=='shield'&&p.anim!=='jockey'&&p.animTime>(p.anim==='slide'?physical.slideRecovery:p.anim==='fall'?.95:p.anim==='save'?.85:p.anim==='tackle'?.42:.55)){p.anim='run';p.animTime=0;}
+  const hands=this.ball.heldBy===p.id,owned=this.ball.owner===p.id,duel=p.duel,live=this.phase==='live';
+  duel.marking=live&&!hands&&!owned&&!!command.marking;duel.shielding=live&&owned&&!hands&&!!command.body&&!duel.skill;duel.bracing=false;
+  const skillDirection=command.skillX!==undefined&&command.skillZ!==undefined?{x:command.skillX,z:command.skillZ}:undefined;
+  if(live&&command.skill&&!command.action&&beginDribble(p,this.ball,command.skill,skillDirection)){this.shot=null;duel.nextSkillTime=this.time+C.duels.aiSkillInterval;}
+  command=duelMovement(p,command);
+  // O contato corporal acontece pelo movimento normal ao disputar espaço, sem botão dedicado.
+  duel.bracing=live&&!hands&&!owned&&Math.hypot(command.x,command.z)>.32;
+  if(duel.marking){const focus=this.ball.owner===null?this.ball:this.players[this.ball.owner];command={...command,faceX:focus.x-p.x,faceZ:focus.z-p.z};}
+  const shield=shieldOffset(p,this.players);if(shield)command={...command,faceX:shield.x,faceZ:shield.z};
+  if(!['fall','slide','save','hold','control','dribble','kick','throw','distribute','tackle','contact'].includes(p.anim)){
+   const pose=duel.shielding?'shield':duel.marking?'jockey':'run';if(p.anim!==pose)this.animate(p,pose);
+  }
+  const moving=length(command.x,command.z),u=norm(command.x,command.z),quickControl=this.quickControlPlayer===p.id&&owned&&this.ball.y<=C.control.quickPlayHeight,sprint=!hands&&!duel.marking&&!duel.shielding&&command.sprint&&p.stamina>.06&&moving>.1&&(p.controlTime<=0||quickControl);
+  p.stamina=clamp(p.stamina+(sprint?-physical.drain:duel.shielding||duel.bracing?-C.duels.holdDrain:physical.recovery)*dt,0,1);
   const keeperPace=p.slot===0&&!human?command.keeperPace??1:1;
-  const fatigue=.73+p.stamina*.27,speed=hands?0:(p.slot===0&&!human?C.ai.keeperSpeed*keeperPace:sprint?C.player.sprintSpeed*fatigue:C.player.walkSpeed)*Math.min(moving,1)*(p.controlTime>0?(quickControl?.94:.65):1);
+  const fatigue=.73+p.stamina*.27,burst=isCut(duel.skill?.kind),base=duel.marking?physical.markingSpeed:duel.shielding?physical.shieldSpeed:burst?physical.sprint*C.duels.cutSpeedBoost*fatigue:p.slot===0&&!human?physical.keeperSpeed*keeperPace:sprint?physical.sprint*fatigue:physical.walk;
+  const speed=hands?0:base*Math.min(moving,1)*(owned&&(sprint||burst)?physical.ballPace:1)*(p.controlTime>0?(quickControl?.94:.65):1)*(duel.tackleRecovery>0?.5:1);
   p.intentX=u.x;p.intentZ=u.z;const locked=p.anim==='slide'||p.anim==='fall'||p.anim==='save';
   if(locked){const drag=p.anim==='slide'?C.defending.slideDrag:4.5;p.vx*=Math.exp(-dt*drag);p.vz*=Math.exp(-dt*drag);}else{
-   const acc=(moving>.01?C.player.acceleration:C.player.deceleration)*keeperPace,dx=u.x*speed-p.vx,dz=u.z*speed-p.vz,d=length(dx,dz),amount=Math.min(d,acc*dt);p.vx+=dx/(d||1)*amount;p.vz+=dz/(d||1)*amount;
+   const braking=burst?1+Math.max(0,-(p.vx*u.x+p.vz*u.z)/(length(p.vx,p.vz)||1))*C.duels.cutBrakingBoost*profile.skills.agility/99:1;
+   const acc=(moving>.01?physical.acceleration*(burst?C.duels.cutAccelerationBoost*braking:1):physical.deceleration)*keeperPace,dx=u.x*speed-p.vx,dz=u.z*speed-p.vz,d=length(dx,dz),amount=Math.min(d,acc*dt);p.vx+=dx/(d||1)*amount;p.vz+=dz/(d||1)*amount;
    const facing=command.faceX!==undefined&&command.faceZ!==undefined?{x:command.faceX,z:command.faceZ}:u;
-   if(length(facing.x,facing.z)>.01)p.angle+=clamp(angleDelta(p.angle,Math.atan2(facing.x,facing.z)),-C.player.turnRate*dt,C.player.turnRate*dt);
+   if(length(facing.x,facing.z)>.01){const turn=physical.turn*(burst?1.65:1)*dt;p.angle+=clamp(angleDelta(p.angle,Math.atan2(facing.x,facing.z)),-turn,turn);}
   }
   p.x+=p.vx*dt;p.z+=p.vz*dt;p.possessionTime=this.ball.owner===p.id?p.possessionTime+dt:0;
   if(actions&&command.action&&!locked)this.perform(p,command.action,command.power??.45,{x:command.x,z:command.z},human);
@@ -171,7 +193,7 @@ export class Match {
  }
  animate(p:Player,anim:Player['anim']){p.anim=anim;p.animTime=0;}
  controlBall(dt:number){
-  const b=this.ball,previous=b.owner,intended=b.receiver,source=this.players[b.lastTouch],ground=b.y<=C.control.quickPlayHeight,wasPass=b.delivery!==null;updateBallControl(this.players,b,dt,this.human);
+  const b=this.ball,previous=b.owner,intended=b.receiver,source=this.players[b.lastTouch],ground=b.y<=C.control.quickPlayHeight,wasPass=b.delivery!==null;updateBallControl(this.players,b,dt,this.human,this.selected);
   if(b.owner!==null&&b.owner!==previous){const p=this.players[b.owner];
    if(wasPass&&source?.team===p.team&&source.id!==p.id)this.report.completedPasses[p.team]++;
    else if(source&&source.team!==p.team&&p.slot!==0)this.report.interceptions[p.team]++;
@@ -188,7 +210,7 @@ export class Match {
   }
  }
  private catchShot(keeper:Player,point:{x:number;y:number;z:number}){
-  const b=this.ball;Object.assign(b,point);this.recordSave(keeper);clearPass(b);cancelReception(keeper);
+  const b=this.ball;Object.assign(b,point);this.recordSave(keeper);clearPass(b);cancelReception(keeper);clearDuel(keeper);
   keeper.vx=keeper.vz=0;keeper.possessionTime=0;keeper.possessionGuard=0;keeper.cooldown=0;this.animate(keeper,'hold');anchorKeeperBall(b,keeper);this.keeperHoldRemaining=C.goalkeeping.handSeconds;this.quickControlPlayer=null;this.queuedKick=null;
   this.events.push({type:'save',team:keeper.team});if(keeper.team===this.human){this.selected=keeper.id;this.resetSelectionCycle();}
  }
@@ -212,7 +234,7 @@ export class Match {
   for(const p of this.players){if(b.owner===p.id||(p.id===b.lastTouch&&b.lock>0))continue;
    if(p.slot!==0&&released&&p.team!==released.team)continue;
    const d=dist(p,b),speed=length(b.vx,b.vz),keeper=p.slot===0,inArea=p.x*direction(p.team)<-13.5&&Math.abs(p.z)<6;
-   if(keeper&&inArea&&d<1.22&&b.y<2.45&&b.y>=C.ball.radius-.001&&speed>5&&p.cooldown<=0&&this.players[b.lastTouch]?.team!==p.team){
+   if(keeper&&inArea&&d<profileFor(p).physical.catchReach&&b.y<profileFor(p).physical.catchHeight&&b.y>=C.ball.radius-.001&&speed>5&&p.cooldown<=0&&this.players[b.lastTouch]?.team!==p.team){
     if(this.shot&&this.shot.team!==p.team){this.catchShot(p,{x:b.x,y:b.y,z:b.z});return;}
     this.recordSave(p);
     this.animate(p,'save');p.cooldown=1.1;b.lastTouch=p.id;b.owner=null;b.lock=0.28;clearPass(b);
@@ -238,6 +260,7 @@ export class Match {
   }
   // Comandos de ataque anteriores à posse nunca ficam armados para a recepção.
   if((passing||action==='shot')&&b.owner!==p.id)return;
+  if(passing||action==='shot')cancelDribble(p);
   if(human&&(passing||action==='shot')){
    const waiting=b.owner===p.id&&((p.controlTime>0&&!this.quickTouchReady(p))||p.cooldown>0);
    if(waiting){this.queuedKick={player:p.id,action,power,aim:{...aim},expires:this.time+C.control.maxTime+.6};return;}
@@ -257,9 +280,10 @@ export class Match {
     const insideArea=p.x*dir>C.pitch.length/2-C.pitch.areaDepth&&Math.abs(p.z)<C.pitch.areaWidth/2;
     const bias=human?u.z*(insideArea?C.shooting.nearAimBias:C.shooting.farAimBias):Math.sin(this.time*2.1)*.55;
     const margin=human?C.pitch.goalWidth/2-C.ball.radius-C.shooting.postMargin:1.8;
-    const targetZ=human?clamp(corner+bias,-margin,margin):shootingChance(p,this.players).targetZ;u=norm(goal.x-b.x,targetZ-b.z);
+    const accuracy=.45+profileFor(p).skills.finishing*.0055,targetZ=human?clamp((corner+bias)*accuracy,-margin,margin):shootingChance(p,this.players).targetZ*accuracy;u=norm(goal.x-b.x,targetZ-b.z);
    }
-   const shot=shotDelivery(power,gdist,p.team===this.human);speed=shot.speed;vertical=shot.vertical;
+   const shot=shotDelivery(power,gdist,p.team===this.human,p);speed=shot.speed;vertical=shot.vertical;
+   const quality=executionQuality(p,u);speed*=quality;
   }else{
    const options=this.restart?.kind==='SAÍDA DE BOLA'?this.players.filter(q=>q.team===p.team&&q.slot>=1&&q.slot<=3):this.players;
    const kind=action as 'pass'|'cross'|'through',target=human?assistedTeammate(p,options,u,length(aim.x,aim.z)<.1,kind):passTarget(p,options,u,kind);
@@ -281,26 +305,66 @@ export class Match {
  tackle(p:Player,action:Action,aim:{x:number;z:number}){
   if(action!=='tackle'&&action!=='slide'||this.ball.heldBy!==null)return;const b=this.ball,victim=b.owner===null?undefined:this.players[b.owner];
   if(victim?.team===p.team)return;
+  const physical=profileFor(p).physical;
   if(action==='slide'){
-   p.cooldown=C.defending.slideCooldown;this.animate(p,'slide');const speed=Math.max(C.defending.slideSpeed,length(p.vx,p.vz));p.vx=Math.sin(p.angle)*speed;p.vz=Math.cos(p.angle)*speed;this.slides.set(p.id,{age:0});return;
+   p.cooldown=C.defending.slideCooldown;this.animate(p,'slide');const speed=Math.max(C.defending.slideSpeed,length(p.vx,p.vz));p.vx=Math.sin(p.angle)*speed;p.vz=Math.cos(p.angle)*speed;this.slides.set(p.id,{age:0,x:p.x,z:p.z});return;
   }
-  if(!victim)return;p.cooldown=C.defending.tackleCooldown;this.animate(p,'kick');
-  if(canTackle(p,victim,b))this.winTackle(p,victim);
+  if(!victim)return;p.cooldown=physical.tackleCooldown;p.duel.tackleRecovery=physical.tackleRecovery;this.animate(p,'tackle');
+  if(canTackle(p,victim,b))this.winTackle(p,victim);else this.tackles.set(p.id,{age:0,victim:victim.id});
+ }
+ private updateTackles(dt:number){
+  for(const [id,tackle] of this.tackles){const p=this.players[id];tackle.age+=dt;
+   if(tackle.age>C.duels.tackleWindow||this.ball.owner!==tackle.victim||p.anim==='fall'||p.anim==='slide'||this.ball.heldBy!==null){this.tackles.delete(id);continue;}
+   if(tackle.age>C.duels.tackleContactDelay&&canTackle(p,this.players[tackle.victim],this.ball)){this.winTackle(p,this.players[tackle.victim]);this.tackles.delete(id);}
+  }
+ }
+ private updateBodyContacts(){
+  const victim=this.ball.owner===null?undefined:this.players[this.ball.owner];if(!victim||this.ball.heldBy!==null)return;
+  for(const p of this.players){const result=bodyContact(p,victim,this.ball);
+   if(result==='contact'){this.animate(p,'contact');this.events.push({type:'collision',power:.15});}
+  }
  }
  private winTackle(p:Player,victim:Player){
   this.report.tackles[p.team]++;this.shot=null;
-  const b=this.ball;cancelReception(victim);victim.possessionGuard=0;victim.cooldown=Math.max(victim.cooldown,C.defending.winProtection);
+  const b=this.ball;cancelReception(victim);cancelDribble(victim);victim.possessionGuard=0;victim.cooldown=Math.max(victim.cooldown,C.defending.winProtection);p.duel.tackleRecovery=0;this.tackles.delete(p.id);
   b.owner=p.id;b.lastTouch=p.id;b.lock=0;b.spin*=.15;b.vx=b.vx*.15+p.vx*.65;b.vz=b.vz*.15+p.vz*.65;b.vy=Math.min(0,b.vy)*.1;clearPass(b);
   p.controlTime=p.controlDuration=C.control.minTime;p.possessionTime=0;p.possessionGuard=C.defending.winProtection;this.quickControlPlayer=null;this.queuedKick=null;
   if(p.team===this.human){this.selected=p.id;this.resetSelectionCycle();}this.events.push({type:'collision',power:.25});
  }
  private updateSlides(dt:number){
   for(const [id,slide] of this.slides){const p=this.players[id];slide.age+=dt;
-   if(p.anim!=='slide'||slide.age>C.defending.slideWindup+C.defending.slideWindow){this.slides.delete(id);continue;}
-   if(slide.age<C.defending.slideWindup||this.ball.heldBy!==null)continue;const victim=this.ball.owner===null?undefined:this.players[this.ball.owner];if(!victim||victim.team===p.team)continue;
+   const windup=profileFor(p).physical.slideWindup;
+   if(p.anim!=='slide'||slide.age>windup+C.defending.slideWindow){this.slides.delete(id);continue;}
+   if(slide.age<windup||this.ball.heldBy!==null)continue;const victim=this.ball.owner===null?undefined:this.players[this.ball.owner];if(!victim||victim.team===p.team)continue;
    if(facingOpponent(victim,p)<-.2&&dist(p,victim)<C.defending.slideFoulReach){this.awardFoul(victim.team,victim.x,victim.z,p.id);this.animate(p,'slide');p.cooldown=C.defending.slideCooldown;this.animate(victim,'fall');return;}
    if(canTackle(p,victim,this.ball,C.player.slideReach)){this.winTackle(p,victim);this.animate(victim,'fall');this.slides.delete(id);}
   }
+ }
+ private interceptSlides(before:Ball){
+  const b=this.ball;let first:{p:Player;point:SlideContact}|null=null;
+  if(b.owner===null&&b.heldBy===null){
+   const released=releaseSource(this.players,b);
+   for(const [id,slide] of this.slides){
+    const p=this.players[id],windup=profileFor(p).physical.slideWindup;
+    if(p.anim!=='slide'||slide.age<windup||slide.age>windup+C.defending.slideWindow)continue;
+    const point=slideContact(p,slide,before,b);if(!point||(released&&released.team!==p.team&&dist(point,released)<C.defending.releaseClearance))continue;
+    if(!first||point.t<first.point.t)first={p,point};
+   }
+  }
+  for(const [id,slide] of this.slides){slide.x=this.players[id].x;slide.z=this.players[id].z;}
+  if(!first)return;
+  const {p,point}=first,source=this.players[b.lastTouch],relative=Math.hypot(b.vx-p.vx,b.vz-p.vz),limit=C.control.maxRelativeSpeed+(profileFor(p).skills.tackling-70)*C.slide.controlBonus;
+  Object.assign(b,{x:point.x,y:point.y,z:point.z,lastTouch:p.id,spin:b.spin*.15});clearPass(b);this.shot=null;this.slides.delete(p.id);this.quickControlPlayer=null;this.queuedKick=null;
+  if(relative<=limit){
+   if(source?.team!==p.team)this.report.interceptions[p.team]++;
+   b.owner=p.id;b.lock=0;b.vx=b.vx*.12+p.vx*.65;b.vz=b.vz*.12+p.vz*.65;b.vy=Math.min(0,b.vy)*.1;
+   p.controlTime=p.controlDuration=C.control.minTime;p.possessionTime=0;p.possessionGuard=C.defending.winProtection;
+   if(p.team===this.human){this.selected=p.id;this.resetSelectionCycle();}
+  }else{
+   const dot=Math.min(0,(b.vx-p.vx)*point.nx+(b.vz-p.vz)*point.nz);
+   b.owner=null;b.lock=.12;b.vx=(b.vx-1.5*dot*point.nx)*C.slide.deflectRetention+p.vx*.3;b.vz=(b.vz-1.5*dot*point.nz)*C.slide.deflectRetention+p.vz*.3;b.vy=Math.min(.6,Math.abs(b.vy)*.15);
+  }
+  this.events.push({type:'kick',power:.2});
  }
  awardFoul(team:TeamId,x:number,z:number,offender?:number){
   const dir=direction(team),penalty=x*dir>14&&Math.abs(z)<6,against=(1-team) as TeamId,victim=this.ball.owner??this.nearest(team,{x,z}).id,fouler=offender??this.nearest(against,{x,z}).id;
@@ -323,7 +387,7 @@ export class Match {
   this.resetSelectionCycle();
   this.score[team]++;this.lastScorer=team;this.lastScorerId=this.ball.lastTouch;this.lastGoalTime=this.time;
   if(this.shot?.team===team)this.countShotOnTarget();this.report.add({kind:'goal',elapsed:this.elapsed,team,player:this.lastScorerId,score:[this.score[0],this.score[1]]});this.shot=null;
-  this.replayFrames=[...this.history.slice(-90),this.snapshot()];this.phase='celebration';this.phaseTime=C.match.celebration;this.ball.owner=null;clearPass(this.ball);this.queuedKick=null;this.slides.clear();
+  this.replayFrames=[...this.history.slice(-90),this.snapshot()];this.phase='celebration';this.phaseTime=C.match.celebration;this.ball.owner=null;clearPass(this.ball);this.queuedKick=null;this.slides.clear();this.tackles.clear();for(const p of this.players)clearDuel(p);
   this.events.push({type:'goal',team});
  }
  setRestart(kind:RestartKind,team:TeamId,x:number,z:number){
@@ -331,9 +395,9 @@ export class Match {
   this.ball.heldBy=null;this.keeperHoldRemaining=0;
   this.resetSelectionCycle();
   const taker=kind==='TIRO DE META'?this.players[team*5]:this.nearest(team,{x,z});
-  this.restart={kind,team,x,z,taker:taker.id,wait:0};this.phase='restart';this.phaseTime=C.match.restartDelay;this.queuedKick=null;this.slides.clear();this.shot=null;clearPass(this.ball);
+  this.restart={kind,team,x,z,taker:taker.id,wait:0};this.phase='restart';this.phaseTime=C.match.restartDelay;this.queuedKick=null;this.slides.clear();this.tackles.clear();this.shot=null;clearPass(this.ball);
   Object.assign(this.ball,{x,y:C.ball.radius,z,vx:0,vy:0,vz:0,spin:0,owner:taker.id,lastTouch:taker.id,lock:0});
-  for(const p of this.players){p.vx=p.vz=0;p.anim='run';p.cooldown=0;p.possessionTime=0;p.possessionGuard=0;cancelReception(p);
+  for(const p of this.players){clearDuel(p);p.vx=p.vz=0;p.anim='run';p.cooldown=0;p.possessionTime=0;p.possessionGuard=0;cancelReception(p);
    if(p.id===taker.id){p.x=x-direction(team)*0.55;p.z=z;p.angle=Math.atan2(direction(team),-z*0.12);}
    else constrainRestartPosition(p,this.restart);
   }

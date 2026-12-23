@@ -6,6 +6,7 @@ import {canTackle} from '../src/game/defending.ts';
 import {TacticalPlanner} from '../src/game/tactics.ts';
 import {aiIntent} from '../src/game/ai.ts';
 import {dist} from '../src/game/math.ts';
+import {profileFor} from '../src/ratings.ts';
 
 function duel(team:0|1=0){
  const m=new Match(team),dir=team===0?1:-1;m.phase='live';m.restart=null;
@@ -49,8 +50,8 @@ test('carrinho alcança mais longe que o desarme convencional',()=>{
 test('carrinho exige preparação e preserva a recuperação após o contato',()=>{
  const {m,p,owner}=duel();owner.cooldown=2;m.perform(p,'slide',0,{x:1,z:0},true);assert.equal(m.ball.owner,owner.id);assert.equal(p.anim,'slide');
  for(let i=0;i<10;i++)m.step(C.match.step);assert.equal(m.ball.owner,owner.id);
- let steps=10;while(m.ball.owner!==p.id&&steps++<55)m.step(C.match.step);assert.equal(m.ball.owner,p.id);assert.ok(p.animTime>=C.defending.slideWindup-C.match.step);assert.equal(p.anim,'slide');
- while(steps++<90)m.step(C.match.step);assert.equal(p.anim,'slide');assert.equal(m.ball.owner,p.id);while(steps++<155)m.step(C.match.step);assert.notEqual(p.anim,'slide');
+ let steps=10;while(m.ball.owner!==p.id&&steps++<55)m.step(C.match.step);assert.equal(m.ball.owner,p.id);assert.ok(p.animTime>=profileFor(p).physical.slideWindup-C.match.step);assert.equal(p.anim,'slide');
+ while(steps++<90)m.step(C.match.step);assert.equal(p.anim,'slide');assert.equal(m.ball.owner,p.id);const recoverySteps=Math.ceil(profileFor(p).physical.slideRecovery/C.match.step)+6;while(steps++<recoverySteps)m.step(C.match.step);assert.notEqual(p.anim,'slide');
 });
 test('desarme manual frontal acontece antes de uma nova decisão de passe da IA',()=>{
  const {m,p}=duel();m.step(C.match.step,{x:1,z:0,sprint:false,action:'tackle'});assert.equal(m.ball.owner,p.id);
@@ -62,7 +63,7 @@ test('carrinho não cancela passe liberado durante sua preparação',()=>{
 test('carrinho por trás é falta após o atraso e não toma a posse',()=>{
  const {m,p,owner}=duel();owner.x=.85;owner.angle=Math.PI/2;m.ball.x=1.25;m.perform(p,'slide',0,{x:1,z:0},true);
  const advance=(dt:number)=>(m as unknown as {updateSlides:(dt:number)=>void}).updateSlides(dt);
- advance(C.defending.slideWindup*.5);assert.equal(m.phase,'live');assert.equal(m.ball.owner,owner.id);advance(C.defending.slideWindup*.5+.001);assert.equal(m.phase,'restart');assert.equal(m.restart?.kind,'FALTA');assert.equal(m.restart?.team,owner.team);assert.equal(p.anim,'slide');assert.equal(owner.anim,'fall');
+ const windup=profileFor(p).physical.slideWindup;advance(windup*.5);assert.equal(m.phase,'live');assert.equal(m.ball.owner,owner.id);advance(windup*.5+.001);assert.equal(m.phase,'restart');assert.equal(m.restart?.kind,'FALTA');assert.equal(m.restart?.team,owner.team);assert.equal(p.anim,'slide');assert.equal(owner.anim,'fall');
  for(let i=0;i<165;i++)m.step(C.match.step);assert.equal(p.anim,'run');assert.equal(owner.anim,'run');
 });
 test('IA solicita desarme apenas frontal e com o pressionador designado',()=>{

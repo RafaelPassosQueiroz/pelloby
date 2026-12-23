@@ -1,6 +1,6 @@
 {
   "name": "classico-five",
-  "version": "2.10.0",
+  "version": "3.1.2",
   "description": "Futebol 3D, cinco contra cinco, exclusivamente frontend",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -18,6 +18,10 @@
     "test:keeper-possession": "node --experimental-strip-types tests/keeper-possession.test.ts",
     "test:attack-deliveries": "node --experimental-strip-types tests/attack-and-deliveries.test.ts",
     "test:defence-report": "node --experimental-strip-types tests/defence-and-report.test.ts",
+    "test:duels": "node --experimental-strip-types tests/duels-and-ratings.test.ts",
+    "test:duel-input": "node --experimental-strip-types tests/duel-input.test.ts",
+    "test:dribbling-sliding": "node --experimental-strip-types tests/dribbling-and-sliding.test.ts",
+    "test:screen-dribbling": "node --experimental-strip-types tests/screen-dribbling.test.ts",
     "test:controller-connection": "node tests/controller-connection.test.mjs",
     "test:controller-usb": "node tests/controller-usb.test.mjs",
     "test:controller-touch": "node tests/controller-touch.test.mjs",

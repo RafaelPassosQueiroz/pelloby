@@ -66,7 +66,8 @@ test('ponte local do controle: arquivos, pareamento, comandos e recuperação',a
   for(const state of [
    {screen:'play',paused:false,attacking:false,phase:'live',player:'BELLINGHAM',club:'RMA',homeScore:1,awayScore:0,remaining:270,maxChargeMs:850,canSwitch:true,restartKind:''},
    {screen:'play',paused:false,attacking:true,phase:'restart',player:'MBAPPÉ',club:'RMA',homeScore:1,awayScore:0,remaining:270,maxChargeMs:850,canSwitch:false,restartKind:'SAÍDA DE BOLA'},
-   {screen:'play',paused:false,attacking:true,phase:'live',player:'COURTOIS',club:'RMA',homeScore:1,awayScore:0,remaining:250,maxChargeMs:850,canSwitch:false,restartKind:'',keeperHands:true,keeperSeconds:4.25}
+   {screen:'play',paused:false,attacking:true,phase:'live',player:'COURTOIS',club:'RMA',homeScore:1,awayScore:0,remaining:250,maxChargeMs:850,canSwitch:false,restartKind:'',keeperHands:true,keeperSeconds:4.25,controlledId:0,hasPossession:true,duelAllowed:false},
+   {screen:'play',paused:false,attacking:true,phase:'live',player:'VINI JR.',club:'RMA',homeScore:1,awayScore:0,remaining:250,maxChargeMs:850,controlledId:2,hasPossession:true,duelAllowed:true}
   ]){host.send({type:'game-state',state});assert.deepEqual((await phone.next(message=>message.type==='game-state')).state,state);}
  });
 
@@ -89,6 +90,13 @@ test('ponte local do controle: arquivos, pareamento, comandos e recuperação',a
   phone.send({type:'input',seq:4,x:.6,z:.8,buttons:16,cancelledButtons:1});assert.deepEqual(await host.next(message=>message.type==='input'),{type:'input',seq:4,x:.6,z:.8,buttons:16,cancelledButtons:1});
   phone.send({type:'suspend'});assert.equal((await host.next(message=>message.type==='controller-status'&&!message.connected&&message.reason==='suspend')).connected,false);
   phone.send({type:'input',seq:5,x:0,z:0,buttons:0});await host.next(message=>message.type==='controller-status'&&message.connected);await host.next(message=>message.type==='input');
+ });
+
+ await t.test('transporta gesto identificado e dois botões de x1 sem perder corrida ou cancelamento',async()=>{
+  const skill={type:'input',seq:6,x:.6,z:.8,buttons:208,skill:'cutLeft',skillOwner:2};phone.send(skill);assert.deepEqual(await host.next(message=>message.type==='input'),skill);
+  const cancelled={type:'input',seq:7,x:.6,z:.8,buttons:16,cancelledButtons:192};phone.send(cancelled);assert.deepEqual(await host.next(message=>message.type==='input'),cancelled);
+  phone.send({type:'input',seq:8,x:0,z:0,buttons:256});phone.send({type:'input',seq:8,x:0,z:0,buttons:0,skill:'invalido',skillOwner:99});assert.deepEqual(await host.next(message=>message.type==='input'),{type:'input',seq:8,x:0,z:0,buttons:0});
+  for(const [index,kind] of ['stepoverRight','touch'].entries()){const input={type:'input',seq:9+index,x:0,z:0,buttons:64,skill:kind,skillOwner:2};phone.send(input);assert.deepEqual(await host.next(message=>message.type==='input'),input);}
  });
 
  await t.test('silêncio do celular gera aviso de perda do canal',async()=>{

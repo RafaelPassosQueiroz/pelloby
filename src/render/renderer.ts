@@ -7,6 +7,7 @@ import {createCourtyard} from './courtyard.ts';
 import {BroadcastCamera} from './camera.ts';
 import {canvasTexture} from './textures.ts';
 import {RenderBudget} from './render-budget.ts';
+import {PROFILES} from '../ratings.ts';
 
 export class GameRenderer {
  renderer:T.WebGLRenderer;scene=new T.Scene();camera=new BroadcastCamera();players:PlayerModel[]=[];ball:T.Mesh;ring:T.Mesh;pointer:T.Mesh;passMarker:T.Mesh;
@@ -43,7 +44,8 @@ export class GameRenderer {
   for(let i=0;i<this.players.length;i++){
    let visual=this.idlePlayers[i];
    if(replay)visual=replay.players[i];
-   else if(match){const p=match.players[i];visual=this.livePlayers[i];visual.x=p.x;visual.z=p.z;visual.angle=p.angle;visual.speed=Math.hypot(p.vx,p.vz);visual.anim=p.anim;visual.animTime=p.animTime;visual.action=p.action;visual.controlDuration=p.controlDuration;}
+   else if(match){const p=match.players[i];visual=this.livePlayers[i];visual.x=p.x;visual.z=p.z;visual.angle=p.angle;visual.speed=Math.hypot(p.vx,p.vz);visual.anim=p.anim;visual.animTime=p.animTime;visual.action=p.action;visual.controlDuration=p.controlDuration;visual.skill=p.duel.skill;visual.marking=p.duel.marking;visual.shielding=p.duel.shielding;visual.vx=p.vx;visual.vz=p.vz;}
+   visual.foot=PROFILES[Math.floor(i/5)][i%5].foot;
    this.players[i].update(visual,animationDt);this.shadowTransform.position.set(visual.x,.012,visual.z);this.shadowTransform.updateMatrix();this.contactShadows.setMatrixAt(i,this.shadowTransform.matrix);
   }this.contactShadows.instanceMatrix.needsUpdate=true;
   const ball=replay?.ball??match?.ball??{x:0,y:C.ball.radius,z:0};this.ball.position.set(ball.x,ball.y,ball.z);

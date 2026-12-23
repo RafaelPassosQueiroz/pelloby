@@ -1,6 +1,7 @@
 import {CONFIG as C} from '../config.ts';
 import {dist} from './math.ts';
 import type {Ball,Player} from './types.ts';
+import {profileFor} from '../ratings.ts';
 
 export function facingOpponent(p:Player,opponent:Player){
  const dx=opponent.x-p.x,dz=opponent.z-p.z,d=Math.hypot(dx,dz);if(d<.001)return -1;
@@ -9,9 +10,18 @@ export function facingOpponent(p:Player,opponent:Player){
 export function isContactProtected(owner:Player){
  return owner.anim==='hold'||owner.possessionGuard>0||owner.controlTime>0||((owner.anim==='kick'||owner.anim==='throw'||owner.anim==='distribute')&&owner.animTime<C.defending.contactProtection);
 }
+/** Habilidade exige contato mais preciso; uma bola esticada continua exposta ao bote. */
+export function dribbleTackleReach(p:Player,owner:Player,b:Ball,reach:number){
+ const skill=owner.duel.skill;if(!skill&&owner.duel.dribbleGuard<=0)return reach;
+ const settings=C.dribbleControl,control=profileFor(owner).skills.control,defence=profileFor(p).skills.tackling;
+ const timing=skill?Math.sin(Math.PI*Math.min(1,skill.age/skill.duration)):0,exposure=Math.max(0,dist(owner,b)-settings.exposeDistance)*settings.exposeWeight;
+ const factor=Math.max(settings.minReachFactor,Math.min(1,settings.baseReach-(control-60)*settings.skillWeight+(defence-75)*settings.defenceWeight-timing*settings.timingWeight+exposure));
+ return reach*factor;
+}
 /** Roubar exige alcance e os dois corpos voltados um para o outro. */
-export function canTackle(p:Player,owner:Player|undefined,b:Ball,reach:number=C.player.tackleReach){
- if(b.heldBy!==null||!owner||owner.team===p.team||b.owner!==owner.id||b.y>.7||dist(p,b)>reach||isContactProtected(owner))return false;
+export function canTackle(p:Player,owner:Player|undefined,b:Ball,reach:number=profileFor(p).physical.tackleReach){
+ if(b.heldBy!==null||!owner||owner.team===p.team||b.owner!==owner.id||b.y>.7||isContactProtected(owner))return false;
+ if(dist(p,b)>dribbleTackleReach(p,owner,b,reach))return false;
  const limit=Math.cos(C.defending.frontAngle*Math.PI/180);
  return facingOpponent(p,owner)>=limit&&facingOpponent(owner,p)>=limit;
 }

@@ -2,13 +2,22 @@ import './controller.css';
 import './layout.css';
 import {BUTTON,type ButtonName,type ControllerCommand,type GameState,type RemoteFrame} from './protocol.ts';
 import {TouchButtons} from './touch-buttons.ts';
+import {screenCutDirection} from './skill-gesture.ts';
+import {rosterHTML} from '../ratings-view.ts';
+import '../ratings.css';
 
 const root=document.querySelector<HTMLElement>('#controller')!;
 root.innerHTML=`
  <header class="pad-header"><span class="pad-brand">CLÁSICO <i>/</i> FIVE</span><span id="pad-context">CONTROLE</span><button id="pad-pause" aria-label="Pausar partida">Ⅱ</button></header>
  <section class="pad-shoulders"><span id="pad-player">Conectando…</span></section>
  <section class="pad-deck"><div class="pad-stick-area"><div id="pad-stick" role="application" aria-label="Joystick de movimentação"><div class="pad-stick-axis horizontal"></div><div class="pad-stick-axis vertical"></div><div class="pad-stick-limit"></div><div id="pad-knob"></div></div><span class="pad-stick-caption">MOVIMENTAÇÃO</span></div>
- <div class="pad-action-zone"><div class="pad-buttons"><button class="pad-action pad-y" data-control="y"><b>Y</b><span id="label-y">Profundidade</span><i></i></button><button class="pad-action pad-x" data-control="x"><b>X</b><span id="label-x">Passe alto</span><i></i></button><button class="pad-action pad-b" data-control="b"><b>B</b><span id="label-b">Chute</span><i></i></button><button class="pad-action pad-a" data-control="a"><b>A</b><span id="label-a">Passe</span><i></i></button></div><button id="pad-run" class="pad-run" data-control="run" aria-label="Segure para correr" aria-pressed="false"><b>↗</b><span>CORRER</span><small>SEGURE</small></button></div></section>
+ <div class="pad-right">
+  <div class="pad-action-zone"><div class="pad-buttons"><button class="pad-action pad-y" data-control="y"><b>Y</b><span id="label-y">Profundidade</span></button><button class="pad-action pad-x" data-control="x"><b>X</b><span id="label-x">Passe alto</span></button><button class="pad-action pad-b" data-control="b"><b>B</b><span id="label-b">Chute</span></button><button class="pad-action pad-a" data-control="a"><b>A</b><span id="label-a">Passe</span></button><span id="pad-dribble-indicator" class="pad-dribble-indicator" aria-hidden="true"><i></i></span></div></div>
+  <div class="pad-duels">
+   <button data-control="body" class="pad-duel" id="pad-body" aria-label="Segure para proteger no ataque ou marcar na defesa" aria-pressed="false"><b>◒</b><span id="label-body">PROTEGER</span></button>
+   <button id="pad-run" class="pad-duel pad-run" data-control="run" aria-label="Segure para correr" aria-pressed="false"><b>↗</b><span>CORRER</span><small>SEGURE</small></button>
+  </div>
+ </div></section>
  <footer class="pad-footer"><span id="pad-status"><i></i> Conectando…</span><span id="pad-hint">A/X/Y: passe pronto · B: toque para chutar</span></footer>
  <section id="pad-menu" class="pad-menu"><div></div></section>
  <section id="pad-rotate"><div class="rotate-icon">▯</div><strong>Vire o celular</strong><p>Use o controle na horizontal.</p></section>`;
@@ -19,18 +28,34 @@ let socket:WebSocket|null=null,state:GameState|null=null,paired=false,hostConnec
 let retry:ReturnType<typeof setTimeout>|null=null,retryDelay=500;
 let connectionError:''|'expired'|'busy'|'unreachable'='';
 const touches=new TouchButtons();
+const buttonDrags=new Map<number,{button:number;owner:number;x:number;y:number;committed:boolean}>();
+const dribbleIndicator=root.querySelector<HTMLElement>('#pad-dribble-indicator')!;
+let dribbleIndicatorTimer=0;
 const canControl=()=>paired&&hostConnected&&!!state&&state.screen==='play'&&!state.paused&&['live','restart'].includes(state.phase)&&!portrait;
 // A sempre chega ao PC: a posse real decide passe/troca, sem esperar o contexto móvel de 100 ms.
-const canPress=(bit:number)=>canControl()&&!(state?.attacking&&state.restartKind==='SAÍDA DE BOLA'&&(bit===BUTTON.b||bit===BUTTON.x||bit===BUTTON.y));
+const canPress=(bit:number)=>canControl()&&(bit!==BUTTON.body||state?.duelAllowed===true)&&!(state?.attacking&&state.restartKind==='SAÍDA DE BOLA'&&(bit===BUTTON.b||bit===BUTTON.x||bit===BUTTON.y));
+const skillOwner=()=>state?.hasPossession&&state.duelAllowed&&state.controlledId!==undefined&&state.controlledId>=0?state.controlledId:null;
 function send(message:unknown){if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(message));}
-function sendFrame(released?:RemoteFrame['released'],cancelled=false,cancelledButtons=0){
+function sendFrame(released?:RemoteFrame['released'],cancelled=false,cancelledButtons=0,skill?:{skill:RemoteFrame['skill'];owner:number}|null){
  if(socket?.readyState!==WebSocket.OPEN)return;if(socket.bufferedAmount>8192){socket.close();return;}
- send({type:'input',seq:sequence++,x:Math.round(x*1000)/1000,z:Math.round(z*1000)/1000,buttons:touches.mask,released,cancelled,cancelledButtons:cancelledButtons||undefined});lastSent=performance.now();dirty=false;
+ let buttons=touches.mask;for(const pending of buttonDrags.values())if(!pending.committed)buttons&=~pending.button;
+ send({type:'input',seq:sequence++,x:Math.round(x*1000)/1000,z:Math.round(z*1000)/1000,buttons,released,cancelled,cancelledButtons:cancelledButtons||undefined,...(skill?{skill:skill.skill,skillOwner:skill.owner}:{})});lastSent=performance.now();dirty=false;
 }
 function resetControls(suspend=false){
- x=z=0;joyPointer=null;touches.reset();knob.style.transform='translate(-50%, -50%)';
- for(const button of actionButtons.values()){button.classList.remove('is-down');button.style.setProperty('--charge','0%');}
+ x=z=0;joyPointer=null;buttonDrags.clear();touches.reset();knob.style.transform='translate(-50%, -50%)';
+ for(const button of actionButtons.values())button.classList.remove('is-down');
  document.querySelector('#pad-run')!.setAttribute('aria-pressed','false');sendFrame(undefined,true);if(suspend)send({type:'suspend'});
+ document.querySelector('#pad-body')!.setAttribute('aria-pressed','false');
+}
+function cancelPendingButtonDrags(){
+ if(!buttonDrags.size)return;
+ let cancelled=0;for(const [pointer,drag] of buttonDrags){touches.release(pointer,performance.now(),true);const button=actionButtons.get(drag.button);button?.classList.remove('is-down');if(drag.committed)cancelled|=drag.button;}
+ buttonDrags.clear();sendFrame(undefined,false,cancelled);
+}
+function showDribble(kind:Parameters<typeof screenCutDirection>[0]){
+ const direction=screenCutDirection(kind);if(!direction)return;
+ dribbleIndicator.style.setProperty('--dot-x',`${direction.x*6}px`);dribbleIndicator.style.setProperty('--dot-y',`${direction.z*6}px`);
+ dribbleIndicator.classList.remove('is-active');void dribbleIndicator.offsetWidth;dribbleIndicator.classList.add('is-active');window.clearTimeout(dribbleIndicatorTimer);dribbleIndicatorTimer=window.setTimeout(()=>dribbleIndicator.classList.remove('is-active'),420);
 }
 function command(value:ControllerCommand){resetControls();send({type:'command',command:value});}
 async function immersive(){
@@ -48,7 +73,7 @@ function updateMenu(){
  else if(key==='no-host')content.innerHTML='<small>CELULAR CONECTADO</small><h1>Abra o jogo no computador.</h1><p>Use o endereço exibido no terminal do conector.</p>';
  else if(key==='sync')content.innerHTML='<h1>Preparando controle…</h1>';
  else if(key==='home')content.innerHTML='<small>CONTROLE CONECTADO</small><h1>Vamos ao clássico.</h1><button data-command="start" class="pad-primary">Começar <span>↗</span></button>';
- else if(key==='select')content.innerHTML='<small>ESCOLHA SEU LADO</small><h1>Defenda suas cores.</h1><div class="pad-menu-row"><button data-command="real" class="pad-primary">Real Madrid</button><button data-command="barcelona" class="pad-secondary">Barcelona</button></div>';
+ else if(key==='select')content.innerHTML=`<small>ESCOLHA SEU LADO</small><h1>Defenda suas cores.</h1><div class="pad-menu-row pad-rated-teams"><button data-command="real" class="pad-primary"><strong>Real Madrid</strong>${rosterHTML(0)}</button><button data-command="barcelona" class="pad-secondary"><strong>Barcelona</strong>${rosterHTML(1)}</button></div>`;
  else if(key==='paused')content.innerHTML='<small>CLÁSICO / FIVE</small><h1>Partida pausada.</h1><div class="pad-menu-row"><button data-command="resume" class="pad-primary">Continuar</button><button data-command="exit" class="pad-secondary">Sair da partida</button></div>';
  else if(key.startsWith('end:'))content.innerHTML=`<small>APITO FINAL</small><h1>RMA ${state!.homeScore} : ${state!.awayScore} BAR</h1><div class="pad-menu-row"><button data-command="again" class="pad-primary">Jogar novamente</button><button data-command="exit" class="pad-secondary">Voltar ao início</button></div>`;
  else if(key==='replay')content.innerHTML='<small>CLÁSICO / FIVE</small><h1>Replay</h1><button data-command="skip-replay" class="pad-primary">Pular replay ↗</button>';
@@ -57,7 +82,9 @@ function updateMenu(){
  content.querySelector<HTMLButtonElement>('#pad-retry')?.addEventListener('click',()=>{connectionError='';if(retry){clearTimeout(retry);retry=null;}socket?.close();socket=null;updateMenu();connect();});
 }
 function updateState(next:GameState){
- const active=canControl(),previousScreen=state?.screen,previousPause=state?.paused;state=next;
+ const active=canControl(),previousScreen=state?.screen,previousPause=state?.paused;
+ const cancelGesture=state?.controlledId!==next.controlledId||(state?.hasPossession&&!next.hasPossession);state=next;
+ if(cancelGesture)cancelPendingButtonDrags();
  if((active&&!canControl())||previousScreen!==state.screen||previousPause!==state.paused)resetControls();
  const hands=!!state.keeperHands,keeperSeconds=Math.ceil(state.keeperSeconds??0);
  document.querySelector('#pad-context')!.textContent=state.screen==='play'?(keeperSeconds>0?`${hands?'REPOR':'GOLEIRO ADV.'} · ${keeperSeconds}s`:state.attacking?'ATAQUE':'DEFESA'):'CONTROLE';
@@ -65,8 +92,10 @@ function updateState(next:GameState){
  const kickoff=state.attacking&&state.restartKind==='SAÍDA DE BOLA',corner=state.attacking&&state.restartKind==='ESCANTEIO',switching=state.canSwitch??(state.phase==='live'&&!state.attacking);
  const labels=hands?{a:'Passe',b:'Chute',x:'Lançamento',y:'Conduzir'}:state.attacking?kickoff?{a:'Saída',b:'Após a saída',x:'Após a saída',y:'Após a saída'}:{a:switching?'Trocar':'Passe',b:'Chute',x:'Passe alto',y:'Profundidade'}:{a:switching?'Trocar':'Sem ação',b:'Desarme',x:'Carrinho',y:'Só no ataque'};
  for(const name of ['a','b','x','y'] as const)document.querySelector('#label-'+name)!.textContent=labels[name];
+ document.querySelector('#label-body')!.textContent=state.attacking?'PROTEGER':'MARCAR';
+ actionButtons.get(BUTTON.body)!.classList.toggle('is-muted',!state.duelAllowed);
  document.querySelector('.pad-a')!.classList.toggle('is-muted',!state.attacking&&!switching);document.querySelector('.pad-y')!.classList.toggle('is-muted',!state.attacking||kickoff);for(const name of ['b','x'])document.querySelector('.pad-'+name)!.classList.toggle('is-muted',kickoff);root.classList.toggle('pad-disabled',!canControl());
- document.querySelector('#pad-hint')!.textContent=hands?'Y: conduzir · A: passe · X: lançamento · B: chute':kickoff?'A: toque obrigatório para fixo ou alas':corner?'ESCANTEIO · A/B/X/Y: cobre a bola parada':switching?'A: trocar por proximidade · toque novamente para avançar':state.attacking?'A/X/Y: passe pronto · B: toque para chutar':'A: trocar · B: desarme · X: carrinho';
+ document.querySelector('#pad-hint')!.textContent=hands?'Y: conduzir · A: passe · X: lançamento · B: chute':kickoff?'A: toque obrigatório para fixo ou alas':corner?'ESCANTEIO · A/B/X/Y: cobre a bola parada':state.hasPossession?'Arraste entre ABXY: drible':'PROTEGER/MARCAR: segure · A: trocar · B: bote · X: carrinho';
  updateMenu();
 }
 function connect(){
@@ -97,28 +126,43 @@ function moveStick(event:PointerEvent){
  knob.style.transform=`translate(calc(-50% + ${dx*limit}px), calc(-50% + ${dz*limit}px))`;
  const amount=Math.min(1,magnitude/radius),output=amount<.12?0:(amount-.12)/.88;x=dx/(magnitude||1)*output;z=dz/(magnitude||1)*output;dirty=true;
 }
-stick.addEventListener('pointerdown',event=>{if(!canControl()||joyPointer!==null)return;event.preventDefault();joyPointer=event.pointerId;stick.setPointerCapture(event.pointerId);moveStick(event);sendFrame();});
+stick.addEventListener('pointerdown',event=>{
+ if(!canControl()||joyPointer!==null)return;event.preventDefault();joyPointer=event.pointerId;stick.setPointerCapture(event.pointerId);moveStick(event);sendFrame();
+});
 stick.addEventListener('pointermove',event=>{if(event.pointerId===joyPointer){event.preventDefault();moveStick(event);}});
 function releaseStick(event:PointerEvent){if(event.pointerId!==joyPointer)return;joyPointer=null;x=z=0;knob.style.transform='translate(-50%, -50%)';sendFrame();}
 stick.addEventListener('pointerup',releaseStick);stick.addEventListener('pointercancel',releaseStick);stick.addEventListener('lostpointercapture',releaseStick);
 
 function releaseButton(event:PointerEvent,cancelled=false){
+ const pending=buttonDrags.get(event.pointerId);if(pending){buttonDrags.delete(event.pointerId);if(!pending.committed&&!cancelled)sendFrame();}
  const held=touches.release(event.pointerId,performance.now(),cancelled);if(!held)return;
- const button=actionButtons.get(held.button)!;button.classList.remove('is-down');button.style.setProperty('--charge','0%');
- if(held.button===BUTTON.run)button.setAttribute('aria-pressed','false');
+ const button=actionButtons.get(held.button)!;button.classList.remove('is-down');
+ if(held.button===BUTTON.run||held.button===BUTTON.body)button.setAttribute('aria-pressed','false');
  sendFrame(!cancelled&&held.button===BUTTON.b?{button:held.button,duration:held.duration}:undefined,false,cancelled?held.button:0);
+}
+
+function moveButtonDrag(event:PointerEvent){
+ const pending=buttonDrags.get(event.pointerId);if(!pending)return;
+ const destination=(document.elementFromPoint(event.clientX,event.clientY) as HTMLElement|null)?.closest<HTMLButtonElement>('.pad-action[data-control]');
+ if(!destination||destination.dataset.control===actionButtons.get(pending.button)?.dataset.control||!['a','b','x','y'].includes(destination.dataset.control??''))return;
+ event.preventDefault();const dx=event.clientX-pending.x,dy=event.clientY-pending.y;
+ const kind=Math.abs(dx)>Math.abs(dy)?dx>0?'cutRight':'cutLeft':dy<0?'cutForward':'cutBack';buttonDrags.delete(event.pointerId);touches.release(event.pointerId,performance.now());actionButtons.get(pending.button)?.classList.remove('is-down');
+ if(screenCutDirection(kind)){showDribble(kind);sendFrame(undefined,false,pending.committed?pending.button:0,{skill:kind,owner:pending.owner});}
 }
 
 for(const [bit,button] of actionButtons){
  button.addEventListener('pointerdown',event=>{
-  if(!canPress(bit)||!touches.press(event.pointerId,bit,performance.now()))return;event.preventDefault();button.classList.add('is-down');if(bit===BUTTON.run)button.setAttribute('aria-pressed','true');button.setPointerCapture(event.pointerId);sendFrame();
+  if(!canPress(bit)||!touches.press(event.pointerId,bit,performance.now()))return;event.preventDefault();button.classList.add('is-down');if(bit===BUTTON.run||bit===BUTTON.body)button.setAttribute('aria-pressed','true');
+  if(['a','b','x','y'].includes(button.dataset.control??'')&&state?.hasPossession&&skillOwner()!==null)buttonDrags.set(event.pointerId,{button:bit,owner:skillOwner()!,x:event.clientX,y:event.clientY,committed:bit===BUTTON.b});
+  button.setPointerCapture(event.pointerId);if(!buttonDrags.has(event.pointerId)||buttonDrags.get(event.pointerId)?.committed)sendFrame();
  });
+ button.addEventListener('pointermove',moveButtonDrag);
  button.addEventListener('pointerup',event=>releaseButton(event));
  button.addEventListener('pointercancel',event=>releaseButton(event,true));
  button.addEventListener('lostpointercapture',event=>releaseButton(event,true));
  // Ativação pelo teclado/leitor de tela também aceita click, sem duplicar o toque físico.
  button.addEventListener('click',event=>{
-  if(bit===BUTTON.run||bit===BUTTON.switch||event.detail!==0||!canPress(bit))return;
+  if(bit===BUTTON.run||bit===BUTTON.body||bit===BUTTON.switch||event.detail!==0||!canPress(bit))return;
   if(!touches.press(-bit,bit,performance.now()))return;sendFrame();const released=touches.release(-bit,performance.now());sendFrame(bit===BUTTON.b?{button:bit,duration:released!.duration}:undefined);
  });
 }
@@ -133,7 +177,6 @@ function orientation(){const next=innerHeight>innerWidth;if(next!==portrait){por
 window.addEventListener('resize',orientation);window.addEventListener('contextmenu',event=>event.preventDefault());window.addEventListener('dragstart',event=>event.preventDefault());
 function tick(now:number){
  if(!background&&socket?.readyState===WebSocket.OPEN&&((dirty&&now-lastSent>=1000/30)||now-lastSent>=100))sendFrame();
- for(const [bit,start] of touches.pressedAt){if(bit===BUTTON.b&&state?.attacking)actionButtons.get(bit)!.style.setProperty('--charge',Math.min(100,(now-start)/state.maxChargeMs*100)+'%');}
  requestAnimationFrame(tick);
 }
 orientation();updateMenu();connect();requestAnimationFrame(tick);

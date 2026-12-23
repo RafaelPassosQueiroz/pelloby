@@ -2,7 +2,9 @@
 
 Jogo de futebol tridimensional, cinco contra cinco, exclusivamente frontend. Real Madrid e Barcelona, campo de 40 × 25 m, gols de 4,5 × 2,2 m e cinco minutos de tempo de bola em jogo.
 
-**Versão atual 2.10.0 — recomposição, escanteios e artilheiros:** Y/I desacelera mais antes da recepção e continua rolando após o alvo. Os bots antecipam o portador, acompanham cortes para o centro e correm para recompor contra ataques rápidos. No escanteio do usuário, a bola permanece parada até A/B/X/Y ou K/L/J/I, sem cobrança automática por espera. O painel final mostra estatísticas e ranking de artilheiros à direita; a pausa exibe o mesmo placar acumulado, total de gols, ranking e estatísticas, com Continuar/Sair.
+**Versão atual 3.1.2 — controles mobile:** ABXY está 10% maior e mais à direita. A coluna de técnica foi removida; proteger/marcar fica acima de B, correr abaixo de B. Arrastar de um ABXY para outro cancela o passe/chute e faz um corte; toque sem arrastar mantém a ação normal. O joystick maior controla apenas a movimentação. O contato corporal acontece durante o movimento, sem comando próprio e sem falta, mesmo por trás.
+
+Permanecem os ajustes da 2.10: Y/I desacelera antes da recepção e continua rolando após o alvo; há recomposição, antecipação e marcação central. O escanteio permanece parado até A/B/X/Y ou K/L/J/I. O final e a pausa mostram estatísticas e ranking de artilheiros à direita, sem timeline.
 
 Continuam presentes os cruzamentos longos e o ataque da 2.9: X/J prioriza a direção do corpo para alcançar companheiros distantes. Com o goleiro nas mãos, os quatro adversários marcam jogadores de linha; a pressão volta quando a bola vai aos pés. Os bots escolhem linhas de chute mais limpas, cantos afastados do goleiro e passes para chances melhores, com corridas de apoio e ocupação do segundo poste.
 
@@ -49,6 +51,9 @@ Para jogar com o celular, use **Jogar com celular.cmd** ou `npm run controller -
 | I | Passe em profundidade | — |
 | L | Chute | Desarme frontal |
 | Q | Controle acompanha quem tem a bola | Trocar jogador |
+| E | Toque curto; E + direção: corte forte | Segurar: contenção |
+| R | Pedalada; emende E + direção para cortar | — |
+| Espaço | Segurar: proteger a bola | — |
 | Esc | Pausar/continuar | Pausar/continuar |
 
 **Com posse, toque ou segure K/J/I: o passe sai ao pressionar e tem a mesma potência**, mesmo correndo. Sem direção, ele procura o companheiro de linha mais próximo; em movimento, combina direção do corpo, proximidade e maior tolerância angular. Manter o botão pressionado não repete a ação. L/B continua aceitando um toque curto para chutar ou uma carga maior ao segurar. A finalização é corrigida para o gol adversário, sobretudo dentro da área; força excessiva pode mandar a bola acima do gol. O passe transfere o controle ao receptor; sem WASD, ele também recebe assistência para chegar à bola. Sem posse do seu time, **A/K/Q trocam imediatamente por distância da bola**, percorrendo os quatro jogadores de linha. A ordem é recalculada ao completar o ciclo ou quando a bola recebe um novo toque. Trocas também funcionam durante passes em viagem, inclusive do próprio time. A seleção automática não desfaz a escolha manual. Ao recuperar a posse, o controle acompanha o dono; nas cobranças do seu time, permanece com o cobrador.
@@ -58,6 +63,8 @@ O primeiro toque é automático: bolas leves são dominadas rapidamente e bolas 
 O comando de passe só é aceito quando o jogador controlado já tem a posse. Toques antecipados, inclusive duplo clique enquanto a bola viaja, são descartados e não ficam guardados para depois da recepção. É preciso um novo toque com a bola.
 
 Na defesa, use **L/B** para desarmar de frente ou **J/X** para o carrinho com preparação e recuperação. Por trás, o desarme comum não altera a posse, e o carrinho causa falta. Encostar não rouba a bola. Quem vence um contato válido mantém a posse; soltar o botão de desarme não provoca um chute após a recuperação. A/Espaço não desarmam. Os bots seguem as mesmas condições e mantêm três jogadores em cobertura enquanto um pressiona.
+
+No x1, **segure E para conter** e manter o corpo voltado para o portador enquanto anda de lado. Com posse, E sem direção dá um toque curto para frente, E + direção relativa ao corpo faz corte forte e R faz pedalada. No celular, a técnica usa toque, direção e círculos, com o joystick acompanhando o dedo. A sequência pedalada → corte → chute funciona sem esperar a recuperação de outra técnica. O contato corporal é involuntário quando um jogador disputa espaço pelo movimento normal; proteger a bola é separado. Técnica e contato não funcionam nas cobranças ou com a bola nas mãos. O carrinho também bloqueia passes em movimento, com contato da perna; bolas altas passam acima e bolas muito fortes desviam.
 
 O goleiro se posiciona e defende automaticamente; quando recebe um passe, você controla condução, corrida, passe e chute nos pés. Para recuar, aponte o corpo ao goleiro e toque A/K. Nas defesas de chute, ele segura nas mãos e tem cinco segundos para repor com A/K, X/J ou B/L, ou colocar no chão com Y/I para sair conduzindo. Enquanto segura, a direção orienta a reposição e ninguém toma a bola. Após colocá-la nos pés, as regras normais de desarme voltam a valer. O contador pausa junto com o jogo e gera um passe automático ao esgotar.
 
@@ -84,19 +91,28 @@ Os principais parâmetros estão em **src/config.ts**:
 - `action`: forças e duração máxima da carga.
 - `shooting`: velocidade e elevação dos chutes do time do usuário.
 - `goalkeeping`: ajuda progressiva nos chutes longos, defesa obrigatória desde o próprio campo, limite de cinco segundos e posição da bola nas mãos.
-- `defending`: contato frontal, proteção da posse, alcance de interceptação e tempos do carrinho.
+- `defending`: contato frontal, proteção da posse, alcance de interceptação do usuário e da IA, além dos tempos do carrinho.
+- `duels`: janela do bote, força/intervalo do corpo, custos de energia, toque curto, pedalada e arrancada do corte.
+- `dribbleControl`: influência de DRI/DEF sobre a precisão exigida no bote, exposição da bola e controle na saída do drible.
+- `slide`: dimensão da perna, altura de interceptação e amortecimento/desvio do carrinho.
 - `ai`: posicionamento do goleiro, distância de chute e tempo entre passes. `ai.attack` regula decisões ofensivas e corridas de apoio; `ai.defence` regula antecipação, acompanhamento de marcadores e corridas de recomposição.
 - `render`: orçamento de pixels, escala mínima de resolução e simplificação dos atletas. As sombras em tempo real ficam desativadas. A câmera e a aparência dos atletas ficam em `src/render/visual-config.ts`.
 - `TEAMS`: escalações, números e características físicas/visuais.
+
+Em **src/ratings.ts** ficam as notas, pé dominante/fraco, subatributos, cálculo do overall e multiplicadores individuais sobre as bases de `config.ts`. A apresentação das notas fica em `ratings-view.ts` e `ratings.css`.
 
 Organização:
 
 ```text
 src/
   config.ts               Parâmetros e equipes
+  ratings.ts              Atributos, subatributos e perfis físicos
+  ratings-view.ts, .css    Notas dos atletas na seleção do PC e celular
   game/
     match.ts              Partida, posse, ações, regras e reinícios
     physics.ts            Física da bola e colisões entre atletas
+    duels.ts              Dribles, contenção, proteção e disputa de corpo
+    slide-interception.ts Contato da trajetória do passe com a perna no carrinho
     goalkeeping.ts        Leitura da trajetória e assistência nas defesas distantes
     keeper-possession.ts  Bola nas mãos do goleiro, separada do domínio com os pés
     report.ts             Estatísticas e eventos persistentes da partida
@@ -136,6 +152,12 @@ npm run preview
 `dist/` contém o site estático, que pode ser hospedado em qualquer servidor de arquivos. É preciso servi-lo por HTTP; abrir `index.html` diretamente por `file://` não carrega os módulos corretamente. No modo de teclado, o servidor local apenas entrega arquivos. O modo de celular usa `scripts/controller-server.mjs` para entregar os mesmos arquivos e encaminhar comandos WebSocket na rede local. Nenhum modo usa backend de simulação, banco ou serviço externo.
 
 ## Validação realizada
+
+Na versão 3.1.1, `npm run test:screen-dribbling` cobre cortes conforme a imagem com câmeras/posições diferentes, ambos os times e diferentes orientações do corpo, incluindo saída da pedalada e corte contrário à corrida. Também cobre impulso mais forte, diferença de domínio por habilidade, contato preciso, bola exposta e fim da proteção. Foram exercitadas as partes afetadas de entrada, x1 e desarme, sem rodada final gráfica ou de FPS.
+
+Na versão 3.1, os casos direcionados incluem interceptação de carrinho nos dois times, bola rápida atravessando a perna entre passos, contato alto/baixo, preparação, recuperação e desvio de bolas fortes. Também incluem gestos circulares nos dois sentidos, corte com o mesmo dedo após pedalar, toque curto e a sequência pedalada → corte → chute, além das diferenças ampliadas de atributos. Use `npm run test:dribbling-sliding` e `npm run test:duel-input`. Não é necessária uma rodada final gráfica ou de FPS.
+
+Na versão 3.0, os testes direcionados cobrem os perfis, efeitos físicos, técnicas sem teleporte, bola livre na adiantada, proteção, contenção, faltas e janela do bote. A entrada cobre gestos únicos, descarte antes da posse, contexto, cancelamentos e teclado/celular. A ponte e o controle compilado no Chrome foram exercitados com múltiplos dedos, corrida, gestos e telas pequenas. Também passaram os casos existentes de passes, desarmes, goleiros, reposições, IA, troca e relatório afetados pela mudança. Use `npm run test:duels` e `npm run test:duel-input`. Não foi feita rodada final gráfica ou medição de FPS.
 
 Na versão 2.10, os casos direcionados cobrem recepção de enfiada em corrida nos dois clubes, escanteio sem condução nem cobrança automática, os quatro botões de cobrança e comando durante a preparação. Também cobrem recomposição em corrida, antecipação e marcação central, ranking de ambos os times com empates e estatísticas durante a pausa com relógio congelado. Execute `npm run test:defence-report`. Foram usados os testes existentes das partes alteradas, sem uma rodada final gráfica ou de desempenho.
 

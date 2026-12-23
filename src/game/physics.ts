@@ -2,6 +2,7 @@ import {CONFIG as C} from '../config.ts';
 import {clamp,dist,length} from './math.ts';
 import type {Ball,Player,MatchEvent} from './types.ts';
 import {clearPass} from './ball-control.ts';
+import {profileFor} from '../ratings.ts';
 /** Bola independente; integração semi-implícita a 120 Hz. */
 export function integrateBall(b:Ball,dt:number,events:MatchEvent[]) {
  if(b.heldBy!==null)return;
@@ -22,7 +23,8 @@ export function integrateBall(b:Ball,dt:number,events:MatchEvent[]) {
 }
 export function collidePlayers(players:Player[],events:MatchEvent[]){
  for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){const a=players[i],b=players[j],d=dist(a,b),r=C.player.radius*2;if(d>=r)continue;
-  const nx=d>0.001?(b.x-a.x)/d:1,nz=d>0.001?(b.z-a.z)/d:0,overlap=(r-d)*0.5;a.x-=nx*overlap;a.z-=nz*overlap;b.x+=nx*overlap;b.z+=nz*overlap;
-  const rel=(a.vx-b.vx)*nx+(a.vz-b.vz)*nz;if(rel>0){a.vx-=nx*rel*0.5;a.vz-=nz*rel*0.5;b.vx+=nx*rel*0.5;b.vz+=nz*rel*0.5;if(rel>7)events.push({type:'collision',power:0.2});}}
+  const ma=45+profileFor(a).skills.strength*.8+(a.duel.shielding?22:0),mb=45+profileFor(b).skills.strength*.8+(b.duel.shielding?22:0),wa=mb/(ma+mb),wb=ma/(ma+mb);
+  const nx=d>0.001?(b.x-a.x)/d:1,nz=d>0.001?(b.z-a.z)/d:0,overlap=r-d;a.x-=nx*overlap*wa;a.z-=nz*overlap*wa;b.x+=nx*overlap*wb;b.z+=nz*overlap*wb;
+  const rel=(a.vx-b.vx)*nx+(a.vz-b.vz)*nz;if(rel>0){a.vx-=nx*rel*wa;a.vz-=nz*rel*wa;b.vx+=nx*rel*wb;b.vz+=nz*rel*wb;if(rel>7)events.push({type:'collision',power:0.2});}}
  for(const p of players){p.x=clamp(p.x,-21,21);p.z=clamp(p.z,-13.3,13.3);}
 }

@@ -18,16 +18,18 @@ function localAddresses(){
  return items.sort((a,b)=>Number(a.virtual)-Number(b.virtual)||Number(!/wi-?fi|wlan/i.test(a.name))-Number(!/wi-?fi|wlan/i.test(b.name)));
 }
 function safeInput(value){
- if(!Number.isSafeInteger(value.seq)||value.seq<0||!Number.isFinite(value.x)||!Number.isFinite(value.z)||Math.abs(value.x)>1.01||Math.abs(value.z)>1.01||!Number.isInteger(value.buttons)||value.buttons<0||value.buttons>63)return null;
+ if(!Number.isSafeInteger(value.seq)||value.seq<0||!Number.isFinite(value.x)||!Number.isFinite(value.z)||Math.abs(value.x)>1.01||Math.abs(value.z)>1.01||!Number.isInteger(value.buttons)||value.buttons<0||value.buttons>255)return null;
  const frame={type:'input',seq:value.seq,x:value.x,z:value.z,buttons:value.buttons};
  if(value.cancelled===true)frame.cancelled=true;
- if(Number.isInteger(value.cancelledButtons)&&value.cancelledButtons>0&&value.cancelledButtons<=63)frame.cancelledButtons=value.cancelledButtons;
+ if(Number.isInteger(value.cancelledButtons)&&value.cancelledButtons>0&&value.cancelledButtons<=255)frame.cancelledButtons=value.cancelledButtons;
  if(value.released&&[1,2,4,8].includes(value.released.button)&&Number.isFinite(value.released.duration))frame.released={button:value.released.button,duration:Math.max(0,Math.min(5000,value.released.duration))};
+ if(['touch','cutLeft','cutRight','cutForward','cutBack','stepoverLeft','stepoverRight'].includes(value.skill)&&Number.isInteger(value.skillOwner)&&value.skillOwner>=0&&value.skillOwner<10){frame.skill=value.skill;frame.skillOwner=value.skillOwner;}
  return frame;
 }
 function safeGameState(value){
  if(!value||!['home','select','play','end'].includes(value.screen))return null;
- return {screen:value.screen,paused:!!value.paused,attacking:!!value.attacking,phase:String(value.phase??'').slice(0,24),player:String(value.player??'').slice(0,48),club:String(value.club??'').slice(0,24),homeScore:Math.max(0,Math.min(999,Number(value.homeScore)||0)),awayScore:Math.max(0,Math.min(999,Number(value.awayScore)||0)),remaining:Math.max(0,Math.min(300,Number(value.remaining)||0)),maxChargeMs:Math.max(100,Math.min(5000,Number(value.maxChargeMs)||850)),...(typeof value.canSwitch==='boolean'?{canSwitch:value.canSwitch}:{}),...(typeof value.restartKind==='string'?{restartKind:value.restartKind.slice(0,30)}:{}),...(typeof value.keeperHands==='boolean'?{keeperHands:value.keeperHands}:{}),...(Number.isFinite(value.keeperSeconds)?{keeperSeconds:Math.max(0,Math.min(5,value.keeperSeconds))}:{})};
+ const duel={...(Number.isInteger(value.controlledId)&&value.controlledId>=-1&&value.controlledId<10?{controlledId:value.controlledId}:{}),...(typeof value.hasPossession==='boolean'?{hasPossession:value.hasPossession}:{}),...(typeof value.duelAllowed==='boolean'?{duelAllowed:value.duelAllowed}:{})};
+ return {...duel,screen:value.screen,paused:!!value.paused,attacking:!!value.attacking,phase:String(value.phase??'').slice(0,24),player:String(value.player??'').slice(0,48),club:String(value.club??'').slice(0,24),homeScore:Math.max(0,Math.min(999,Number(value.homeScore)||0)),awayScore:Math.max(0,Math.min(999,Number(value.awayScore)||0)),remaining:Math.max(0,Math.min(300,Number(value.remaining)||0)),maxChargeMs:Math.max(100,Math.min(5000,Number(value.maxChargeMs)||850)),...(typeof value.canSwitch==='boolean'?{canSwitch:value.canSwitch}:{}),...(typeof value.restartKind==='string'?{restartKind:value.restartKind.slice(0,30)}:{}),...(typeof value.keeperHands==='boolean'?{keeperHands:value.keeperHands}:{}),...(Number.isFinite(value.keeperSeconds)?{keeperSeconds:Math.max(0,Math.min(5,value.keeperSeconds))}:{})};
 }
 
 /** Ponte local: não contém física, IA, renderização ou dados persistentes. */
