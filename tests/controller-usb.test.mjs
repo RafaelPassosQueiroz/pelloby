@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {findAdb,prepareUsbLink,usbHelp} from '../scripts/controller-usb.mjs';
+import {findAdb,prepareUsbLink,ensureUsbLink,usbHelp} from '../scripts/controller-usb.mjs';
 import {startControllerServer} from '../scripts/controller-server.mjs';
 
 test('localiza o ADB do SDK já instalado sem baixar outra cópia',()=>{
@@ -15,7 +15,33 @@ test('aceita caminho explícito e informa ausência do ADB',()=>{
 test('seleciona USB físico e encaminha apenas a porta do controle',async()=>{
  const commands=[],url='http://127.0.0.1:4176/controle?chave='+'a'.repeat(24);
  const serial=await prepareUsbLink({port:4176,phoneUrl:url,run:async args=>{commands.push(args);return{stdout:args.includes('get-serialno')?'ANDROID123\r\n':'',stderr:''};}});
- assert.equal(serial,'ANDROID123');assert.deepEqual(commands,[['-d','get-serialno'],['-s','ANDROID123','reverse','tcp:4176','tcp:4176'],['-s','ANDROID123','shell','am','start','-a','android.intent.action.VIEW','-d',url]]);
+ assert.equal(serial,'ANDROID123');assert.deepEqual(commands,[['-d','get-serialno'],['-s','ANDROID123','reverse','tcp:4176','tcp:4176'],['-s','ANDROID123','shell','am','start','-W','-a','android.intent.action.VIEW','-c','android.intent.category.BROWSABLE','-d',`'${url}'`,'-p','com.android.chrome']]);
+});
+
+test('abre o link atual mesmo com um encaminhamento USB de sessão anterior',async()=>{
+ const commands=[],url='http://127.0.0.1:4176/controle?chave='+'a'.repeat(24)+'&jogador=2';
+ const run=async args=>{commands.push(args);return {stdout:args.includes('--list')?'UsbFfs tcp:4176 tcp:4176\n':'Status: ok',stderr:''};};
+ await ensureUsbLink({run,port:4176,phoneUrl:url,serial:'ANDROID123'});
+ assert.equal(commands.filter(args=>args.includes('start')).length,1);assert.ok(commands.at(-1).includes(`'${url}'`));
+ commands.length=0;await ensureUsbLink({run,port:4176,phoneUrl:url,serial:'ANDROID123',opened:true});assert.equal(commands.length,1);assert.ok(commands[0].includes('--list'));
+});
+
+test('reabre o controle quando o encaminhamento USB desaparece',async()=>{
+ const commands=[],url='http://127.0.0.1:4176/controle?chave='+'a'.repeat(24);
+ await ensureUsbLink({port:4176,phoneUrl:url,serial:'ANDROID123',opened:true,run:async args=>{commands.push(args);return {stdout:'',stderr:''};}});
+ assert.ok(commands.some(args=>args.includes('start')));assert.ok(commands.some(args=>args.includes('reverse')&&!args.includes('--list')));
+});
+
+test('usa navegador padrão se o Chrome não estiver disponível, inclusive erro com exit code zero',async()=>{
+ const commands=[],url='http://127.0.0.1:4176/controle?chave='+'a'.repeat(24);
+ await prepareUsbLink({port:4176,phoneUrl:url,serial:'ANDROID123',run:async args=>{commands.push(args);return {stdout:args.includes('com.android.chrome')?'Error: Activity not started, unable to resolve Intent':'Status: ok',stderr:''};}});
+ assert.equal(commands.filter(args=>args.includes('start')).length,2);assert.equal(commands.at(-1).includes('-p'),false);
+});
+
+test('falha ao abrir pode ser tentada novamente sem perder a seleção do aparelho',async()=>{
+ const url='http://127.0.0.1:4176/controle?chave='+'a'.repeat(24);
+ await assert.rejects(ensureUsbLink({port:4176,phoneUrl:url,serial:'ANDROID123',run:async args=>({stdout:args.includes('start')?'Error: permission denied':'',stderr:''})}),error=>error.usbSerial==='ANDROID123');
+ let launches=0;await ensureUsbLink({port:4176,phoneUrl:url,serial:'ANDROID123',run:async args=>{if(args.includes('start'))launches++;return {stdout:'',stderr:''};}});assert.equal(launches,1);
 });
 test('não abre o navegador se o encaminhamento USB falhar',async()=>{
  const commands=[];await assert.rejects(prepareUsbLink({port:4176,phoneUrl:'http://127.0.0.1:4176/controle?chave='+'b'.repeat(24),run:async args=>{commands.push(args);if(args.includes('reverse'))throw new Error('cabo desconectado');return{stdout:'ANDROID123'};}}),/cabo desconectado/);

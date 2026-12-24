@@ -4,7 +4,7 @@ import type {Action,Animation,SkillState} from '../game/types.ts';
 import {smooth} from './human-geometry.ts';
 import {keeperHoldPose} from './keeper-poses.ts';
 import {isStepover} from '../game/duels.ts';
-export interface VisualPlayer {x:number;z:number;angle:number;speed:number;anim:Animation;animTime:number;action?:Action;vx?:number;vz?:number;controlDuration?:number;skill?:SkillState|null;marking?:boolean;shielding?:boolean;foot?:'left'|'right';}
+export interface VisualPlayer {x:number;z:number;angle:number;speed:number;anim:Animation;animTime:number;action?:Action;diveHeight?:number;diveSide?:number;vx?:number;vz?:number;controlDuration?:number;skill?:SkillState|null;marking?:boolean;shielding?:boolean;foot?:'left'|'right';}
 const mix=T.MathUtils.lerp;
 /** Distance-driven gait + two-bone leg IK, eased action poses and torso counter-rotation. */
 export class AthleteAnimator {
@@ -67,7 +67,7 @@ export class AthleteAnimator {
   if(p.anim==='slide'){const w=Math.sin(Math.PI*clamp(t/.95,0,1));root.position.y=-.62*w;root.rotation.x=-.58*w;root.rotation.z=.25*w;A('r-thigh',-1.15,0,.25,w);A('l-thigh',-.7,0,-.35,w);A('r-shin',.1,0,0,w);A('l-shin',1.65,0,0,w);A('r-arm',-.1,0,-.35,w);A('l-arm',-.4,0,.65,w);}
   if(p.anim==='fall'){const w=Math.sin(Math.PI*clamp(t/.95,0,1));root.position.y=-.72*w;root.rotation.x=-1.3*w;A('r-arm',-1.6,0,.5,w);A('l-arm',-1.6,0,-.5,w);A('r-shin',.9,0,0,w);A('l-shin',1.3,0,0,w);}
   if(p.anim==='jump'){const w=Math.sin(Math.PI*clamp(t/.55,0,1));root.position.y=.43*w;A('lumbar',-.18,0,0,w);A('head',.22,0,0,w);A('r-arm',-.4,0,-.6,w);A('l-arm',-.4,0,.6,w);A('r-shin',.8,0,0,w);A('l-shin',.45,0,0,w);}
-  if(p.anim==='save'){const w=Math.sin(Math.PI*clamp(t/.85,0,1));root.position.y=.15*w;root.rotation.z=1.05*w;root.rotation.x=.12*w;A('r-arm',-.65,0,-1.7,w);A('l-arm',-.65,0,1.7,w);A('r-forearm',-.15,0,0,w);A('l-forearm',-.25,0,0,w);A('l-thigh',-.65,0,-.25,w);}
+  if(p.anim==='save'){const w=Math.sin(Math.PI*clamp(t/.85,0,1)),side=p.diveSide??1;root.position.y=(.15+clamp(p.diveHeight??0,-1,1)*.32)*w;root.rotation.z=1.05*w*side;root.rotation.x=.12*w;A('r-arm',-.65,0,-1.7,w);A('l-arm',-.65,0,1.7,w);A('r-forearm',-.15,0,0,w);A('l-forearm',-.25,0,0,w);A('l-thigh',-.65,0,-.25,w);}
   if(p.anim==='hold'){
    this.holdPose??=keeperHoldPose(this.joints,root.scale.y);A('pelvis',0,0,0,1);A('lumbar',0,0,0,1);A('chest',0,0,0,1);A('head',.05,0,0,1);
    for(const [name,pose] of Object.entries(this.holdPose))A(name,pose.x,pose.y,pose.z,1);

@@ -10,15 +10,16 @@ export class Input {
  pending:{action:Action;power:number}|null=null;switchPending=false;
  private skillPending:{kind:Dribble;owner:number}|null=null;
  private keyboardMarking=false;
- facing=()=>0;controlledPlayer=()=>-1;canDuel=()=>true;
+ facing=()=>0;controlledPlayer=()=>-1;canDuel=()=>true;isPenaltyKeeper=()=>false;isPenaltyShooter=()=>false;
  screenToPitch=(x:number,z:number)=>({x,z});
- onPause=()=>{};onSkipReplay=()=>false;onSwitchPlayer:(()=>void)|null=null;isAttacking=()=>true;hasPossession=()=>true;canSwitch=()=>!this.isAttacking();isGameplayActive=()=>true;enabled=false;
+ onPause=()=>{};onSkipReplay=()=>false;onSwitchPlayer:(()=>void)|null=null;isAttacking=()=>true;hasPossession=()=>true;canSwitch=()=>!this.isAttacking();isGameplayActive=()=>true;enabled=false;keyboardEnabled=true;
  constructor(){
   this.remote.onSwitchPlayer=()=>this.requestSwitch();
   window.addEventListener('keydown',e=>{
-   if(!this.enabled)return;if(['Space','Tab','Escape','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyR','KeyJ','KeyK','KeyL','KeyI','ShiftLeft','ShiftRight'].includes(e.code))e.preventDefault();
+   if(!this.enabled||!this.keyboardEnabled)return;if(['Space','Tab','Escape','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyR','KeyJ','KeyK','KeyL','KeyI','ShiftLeft','ShiftRight'].includes(e.code))e.preventDefault();
    if(e.repeat)return;
    if((e.code==='Enter'||e.code==='Space')&&this.onSkipReplay()){e.preventDefault();this.clear();return;}
+   if(e.code==='Space'&&this.isPenaltyKeeper()){this.pending={action:'keeperDive',power:0};return;}
    this.keys.add(e.code);
    if(e.code==='Escape'){this.clear();this.onPause();return;}
    if(e.code==='KeyE')this.keyboardMarking=this.isGameplayActive()&&this.canDuel()&&!this.isAttacking()&&!this.hasPossession();
@@ -28,20 +29,20 @@ export class Input {
    }
    if(e.code==='KeyR'&&this.isGameplayActive()&&this.canDuel()&&this.hasPossession()){this.skillPending={kind:'stepoverRight',owner:this.controlledPlayer()};return;}
    if((e.code==='KeyQ'||(e.code==='KeyK'&&!this.hasPossession()))&&this.canSwitch()){this.requestSwitch();return;}
-   if(ACTIONS[e.code]){
-    if(this.isAttacking()){
+   if(ACTIONS[e.code]&&!this.isPenaltyKeeper()){
+    if(this.isAttacking()&&(!this.isPenaltyShooter()||e.code==='KeyL')){
      const action=ACTIONS[e.code],power=presetPassPower(action);
      if(power!==null){this.keyboardCharge=null;if(this.hasPossession())this.pending={action,power};}else if(this.hasPossession())this.keyboardCharge={code:e.code,start:performance.now(),action};
     }
     else if(e.code==='KeyJ'||e.code==='KeyL')this.pending={action:e.code==='KeyJ'?'slide':'tackle',power:0};
    }
   });
-  window.addEventListener('keyup',e=>{this.keys.delete(e.code);if(e.code==='KeyE')this.keyboardMarking=false;if(this.keyboardCharge?.code===e.code){this.pending={action:this.keyboardCharge.action,power:Math.min(1,(performance.now()-this.keyboardCharge.start)/(CONFIG.action.maxCharge*1000))};this.keyboardCharge=null;}});
+  window.addEventListener('keyup',e=>{this.keys.delete(e.code);if(!this.keyboardEnabled)return;if(e.code==='KeyE')this.keyboardMarking=false;if(this.keyboardCharge?.code===e.code){this.pending={action:this.keyboardCharge.action,power:Math.min(1,(performance.now()-this.keyboardCharge.start)/(CONFIG.action.maxCharge*1000))};this.keyboardCharge=null;}});
   window.addEventListener('blur',()=>this.clear());
  }
  private requestSwitch(){if(this.onSwitchPlayer)this.onSwitchPlayer();else this.switchPending=true;}
  get charge(){return this.keyboardCharge??this.remote.charge;}
- acceptRemote(frame:RemoteFrame){this.remote.accept(frame,this.enabled&&this.isGameplayActive(),this.isAttacking(),performance.now(),this.hasPossession(),this.canSwitch(),{playerId:this.controlledPlayer(),allowed:this.canDuel()});}
+ acceptRemote(frame:RemoteFrame){this.remote.accept(frame,this.enabled&&this.isGameplayActive(),this.isAttacking(),performance.now(),this.hasPossession(),this.canSwitch(),{playerId:this.controlledPlayer(),allowed:this.canDuel()},this.isPenaltyKeeper()?'keeper':this.isPenaltyShooter()?'shooter':null);}
  get power(){return this.charge?Math.min(1,(performance.now()-this.charge.start)/(CONFIG.action.maxCharge*1000)):0;}
  clear(){this.keys.clear();this.keyboardCharge=null;this.pending=null;this.switchPending=false;this.skillPending=null;this.keyboardMarking=false;this.remote.clear();}
  sample():InputFrame{

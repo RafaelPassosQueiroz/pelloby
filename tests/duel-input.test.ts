@@ -34,25 +34,25 @@ test('outro dedo, cancelamento e gesto começado sem posse não produzem drible'
 test('teclado interpreta direção relativa ao corpo para os dois lados do campo',()=>{
  assert.equal(directedSkill(0,0,0),'touch');assert.equal(directedSkill(1,0,Math.PI/2),'cutForward');assert.equal(directedSkill(-1,0,Math.PI/2),'cutBack');assert.equal(directedSkill(0,1,Math.PI/2),'cutLeft');assert.equal(directedSkill(0,-1,Math.PI/2),'cutRight');assert.equal(directedSkill(-1,0,-Math.PI/2),'cutForward');assert.equal(directedSkill(0,1,-Math.PI/2),'cutRight');
 });
-test('celular combina corrida, corpo, gesto e joystick; gesto é consumido uma vez',()=>{
+test('celular combina corrida, proteção/marcação contextual, gesto e joystick',()=>{
  const r=new RemoteInput();r.accept({...frame(0,BUTTON.run|BUTTON.body|BUTTON.technique),skill:'cutLeft',skillOwner:4},true,true,0,true,false,{playerId:4,allowed:true});assert.equal(r.skill,'cutLeft');assert.ok(r.sprint&&r.body);assert.equal(r.marking,false);assert.equal(r.x,.6);assert.equal(r.z,.8);
  r.skill=undefined;r.accept(frame(1,BUTTON.run|BUTTON.body|BUTTON.technique),true,true,100,true,false,{playerId:4,allowed:true});assert.equal(r.skill,undefined);r.clear();assert.equal(r.body,false);assert.equal(r.marking,false);
 });
 test('gesto remoto não é guardado antes de receber, após troca, nas mãos ou em bola parada',()=>{
  for(const [possession,id,allowed,enabled] of [[false,4,true,true],[true,3,true,true],[true,4,false,true],[true,4,true,false]] as const){const r=new RemoteInput();r.accept({...frame(0,BUTTON.technique),skill:'touch',skillOwner:4},enabled,true,0,possession,false,{playerId:id,allowed});assert.equal(r.skill,undefined);r.accept(frame(1),true,true,20,true,false,{playerId:4,allowed:true});assert.equal(r.skill,undefined);}
 });
-test('cancelar técnica ou corpo não cancela o dedo da corrida nem o movimento',()=>{
- const t=new TouchButtons(),r=new RemoteInput();t.press(1,BUTTON.run,0);t.press(2,BUTTON.body,0);t.press(3,BUTTON.technique,0);r.accept(frame(0,t.mask),true,false,0,false,true);t.release(3,10,true);r.accept({...frame(1,t.mask),cancelledButtons:BUTTON.technique},true,false,10,false,true);assert.ok(r.sprint&&r.body);assert.equal(r.marking,false);assert.equal(r.x,.6);t.release(2,15,true);r.accept(frame(2,t.mask),true,false,15,false,true);assert.ok(r.sprint);assert.equal(r.body,false);
+test('cancelar técnica mantém corrida e marcação contextual até soltar o botão',()=>{
+ const t=new TouchButtons(),r=new RemoteInput();t.press(1,BUTTON.run,0);t.press(2,BUTTON.body,0);t.press(3,BUTTON.technique,0);r.accept(frame(0,t.mask),true,false,0,false,true);t.release(3,10,true);r.accept({...frame(1,t.mask),cancelledButtons:BUTTON.technique},true,false,10,false,true);assert.ok(r.sprint&&r.marking);assert.equal(r.body,false);assert.equal(r.x,.6);t.release(2,15,true);r.accept(frame(2,t.mask),true,false,15,false,true);assert.ok(r.sprint);assert.equal(r.marking,false);
 });
-test('gesto de ataque não ativa contenção ao perder posse com Técnica pressionado',()=>{
+test('gesto de ataque não ativa marcação ao perder posse com Técnica pressionado',()=>{
  const r=new RemoteInput();r.accept({...frame(0,BUTTON.run|BUTTON.technique),skill:'cutForward',skillOwner:4},true,true,0,true,false,{playerId:4,allowed:true});assert.equal(r.skill,'cutForward');r.skill=undefined;
- r.accept(frame(1,BUTTON.run|BUTTON.technique),true,false,30,false,true,{playerId:4,allowed:true});assert.ok(r.sprint);assert.equal(r.marking,false);r.accept(frame(2,BUTTON.run),true,false,50,false,true);r.accept(frame(3,BUTTON.run|BUTTON.technique),true,false,60,false,true);assert.ok(r.marking);
+ r.accept(frame(1,BUTTON.run|BUTTON.technique),true,false,30,false,true,{playerId:4,allowed:true});assert.ok(r.sprint);assert.equal(r.marking,false);r.accept(frame(2,BUTTON.run),true,false,50,false,true);r.accept(frame(3,BUTTON.run|BUTTON.body),true,false,60,false,true);assert.ok(r.marking);
 });
-test('E/Espaço mantêm contexto, não repetem dribles e limpar entrada solta a contenção',t=>{
+test('E marca na defesa, Espaço protege na posse e limpar entrada solta a marcação',t=>{
  const old=globalThis.window,target=new EventTarget();Object.defineProperty(globalThis,'window',{configurable:true,value:target});t.after(()=>{if(old===undefined)Reflect.deleteProperty(globalThis,'window');else Object.defineProperty(globalThis,'window',{configurable:true,value:old});});
  const key=(type:string,code:string)=>{const e=new Event(type,{cancelable:true});Object.defineProperties(e,{code:{value:code},repeat:{value:false}});target.dispatchEvent(e);};
  const i=new Input();i.enabled=true;i.controlledPlayer=()=>4;i.facing=()=>Math.PI/2;key('keydown','KeyD');key('keydown','ShiftLeft');key('keydown','KeyE');let c=i.sample();assert.equal(c.skill,'cutForward');assert.ok(c.sprint);assert.equal(i.sample().skill,undefined);i.hasPossession=()=>false;i.isAttacking=()=>false;c=i.sample();assert.ok(c.sprint);assert.equal(c.marking,undefined);i.hasPossession=()=>true;i.isAttacking=()=>true;key('keydown','KeyR');assert.equal(i.sample().skill,'stepoverRight');key('keydown','Space');assert.ok(i.sample().body);key('keyup','Space');assert.equal(i.sample().body,undefined);i.clear();
- i.hasPossession=()=>false;i.isAttacking=()=>false;key('keydown','KeyE');key('keydown','Space');c=i.sample();assert.ok(c.marking&&c.body);assert.equal(c.skill,undefined);i.hasPossession=()=>true;i.isAttacking=()=>true;assert.equal(i.sample().skill,undefined);i.clear();assert.equal(i.sample().marking,undefined);
+ i.hasPossession=()=>false;i.isAttacking=()=>false;key('keydown','KeyE');key('keydown','Space');c=i.sample();assert.ok(c.marking);assert.equal(c.body,undefined);assert.equal(c.skill,undefined);i.hasPossession=()=>true;i.isAttacking=()=>true;assert.equal(i.sample().skill,undefined);i.clear();assert.equal(i.sample().marking,undefined);
 });
 test('pausa, replay e bola parada não executam técnica nem contato',t=>{
  const old=globalThis.window,target=new EventTarget();Object.defineProperty(globalThis,'window',{configurable:true,value:target});t.after(()=>{if(old===undefined)Reflect.deleteProperty(globalThis,'window');else Object.defineProperty(globalThis,'window',{configurable:true,value:old});});

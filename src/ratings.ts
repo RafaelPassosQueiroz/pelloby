@@ -44,10 +44,11 @@ function build(row:Row,team:number,slot:number):AthleteProfile{
  const overall=k?Math.round(k.REF*.25+k.POS*.25+k.CAP*.2+k.SAI*.1+k.ALC*.15+k.REP*.05):slot===1?
   Math.round(r.VEL*.15+r.FIN*.03+r.PAS*.17+r.DRI*.05+r.DEF*.35+r.FIS*.25):slot===4?
   Math.round(r.VEL*.2+r.FIN*.35+r.PAS*.1+r.DRI*.15+r.DEF*.03+r.FIS*.17):Math.round(r.VEL*.2+r.FIN*.2+r.PAS*.2+r.DRI*.25+r.DEF*.05+r.FIS*.1);
+ const walk=(C.player.walkSpeed+(skill.acceleration-82)*.016)*C.pace.movement;
  return {kind:keeper?'keeper':'outfield',overall,ratings:row.ratings,foot:row.foot,skills:skill,physical:{
-  walk:C.player.walkSpeed+(skill.acceleration-82)*.016,sprint:bounded(C.player.sprintSpeed+(skill.sprint-82)*.065,5.4,8.8),acceleration:bounded(C.player.acceleration+(skill.acceleration-82)*.30,9,22),deceleration:C.player.deceleration+(skill.balance-80)*.11,turn:bounded(C.player.turnRate+(skill.agility-80)*.12,6.5,13),
+  walk,sprint:walk*C.pace.sprintAdvantage*C.pace.sprint,acceleration:bounded(C.player.acceleration+(skill.acceleration-82)*.30,9,22),deceleration:C.player.deceleration+(skill.balance-80)*.11,turn:bounded(C.player.turnRate+(skill.agility-80)*.12,6.5,13),
   ballPace:.80+skill.ballPace*.0019,drain:C.player.staminaDrain*bounded(1.30-(skill.endurance-65)*.02,.65,1.65),recovery:C.player.staminaRecovery*bounded(.75+(skill.recovery-65)*.015,.65,1.4),
-  markingSpeed:C.player.walkSpeed-1+(skill.marking-75)*.026,shieldSpeed:2.4+(skill.strength-70)*.015,tackleReach:C.player.tackleReach+(skill.tackling-75)*.005,tackleCooldown:bounded(C.defending.tackleCooldown+(75-skill.tackling)*.007,.36,1.1),tackleRecovery:.34+(75-skill.tackling)*.004,
+  markingSpeed:(C.player.walkSpeed-1+(skill.marking-75)*.026)*C.pace.movement,shieldSpeed:(2.4+(skill.strength-70)*.015)*C.pace.movement,tackleReach:C.player.tackleReach+(skill.tackling-75)*.005,tackleCooldown:bounded(C.defending.tackleCooldown+(75-skill.tackling)*.007,.36,1.1),tackleRecovery:.34+(75-skill.tackling)*.004,
   slideWindup:C.defending.slideWindup+(75-skill.tackling)*.001,slideRecovery:C.defending.slideRecovery+(75-skill.tackling)*.006,skillDuration:bounded(.43-(skill.control-60)*.0045,.25,.48),skillCooldown:bounded(.5-(skill.control-60)*.008,.16,.6),
   keeperSpeed:k?C.ai.keeperSpeed+(k.SAI-88)*.09:C.ai.keeperSpeed,catchReach:k?.96+(k.ALC-80)*.018:1.22,catchHeight:k?2.25+(k.ALC-80)*.012:2.45,reflexDelay:k?.07+(99-k.REF)*.007:.12
  }};

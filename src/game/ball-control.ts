@@ -27,7 +27,7 @@ export function startReception(p:Player,b:Ball){
 }
 
 /** Amortecimento físico: a bola continua tendo posição e velocidade próprias. */
-export function updateBallControl(players:Player[],b:Ball,dt:number,humanTeam?:number,controlledPlayerId?:number){
+export function updateBallControl(players:Player[],b:Ball,dt:number,humanTeam?:number,controlledPlayerId?:number|ReadonlySet<number>){
  if(b.heldBy!==null){const keeper=players[b.heldBy];if(keeper?.slot===0&&b.owner===keeper.id){anchorKeeperBall(b,keeper);return;}b.heldBy=null;}
  if(b.owner!==null){
   const p=players[b.owner],receiving=p.controlTime>0;
@@ -48,7 +48,7 @@ export function updateBallControl(players:Player[],b:Ball,dt:number,humanTeam?:n
   if(p.slot!==0&&released&&p.team!==released.team)continue;
   const intercept=p.slot!==0&&source?.team!==p.team&&(b.receiver!==null||(source?.action==='shot'&&b.lock>0));
   if(intercept&&b.y>C.defending.interceptHeight)continue;
-  const interceptReach=p.id===controlledPlayerId?C.defending.userInterceptReach:C.defending.interceptReach,reach=intercept?interceptReach+(profileFor(p).skills.anticipation-65)*.0035:p.id===b.receiver&&p.team===humanTeam?C.passing.userReceiveReach:C.control.reach;
+  const controlled=typeof controlledPlayerId==='number'?p.id===controlledPlayerId:controlledPlayerId?.has(p.id)??false,interceptReach=controlled?C.defending.userInterceptReach:C.defending.interceptReach,reach=interceptReach&&intercept?interceptReach+(profileFor(p).skills.anticipation-65)*.0035:p.id===b.receiver&&(p.team===humanTeam||controlled)?C.passing.userReceiveReach:C.control.reach;
   const d=dist(p,b);if(d>reach||Math.hypot(b.vx-p.vx,b.vz-p.vz,b.vy)>C.control.maxRelativeSpeed)continue;
   const score=d-(p.id===b.receiver ? .15 : 0);if(score<best){best=score;candidate=p;}
  }

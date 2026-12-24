@@ -79,6 +79,6 @@ for(const team of [0,1] as const)test(`defesa ${team}: um pressiona e três cobr
 test('defesa acompanha o recebedor pelo lado do gol, sem caçar o meio da trajetória',()=>{
  const {m,p}=duel(),plan=new TacticalPlanner();Object.assign(m.players[7],{x:10,z:7});Object.assign(m.ball,{owner:null,receiver:7,lastTouch:9,vx:18,vz:3,passTime:.5,x:2,z:0});plan.update(m.players,m.ball,1);const target=plan.targets[plan.chaser[p.team]];assert.ok(target.x<10);assert.equal(target.z,7);
 });
-test('interceptar passe exige contato próximo, sem magnetismo a um metro da bola',()=>{
- const {m,p,owner}=duel();Object.assign(owner,{x:5,z:0,action:'pass'});Object.assign(m.players[7],{x:10,z:0});Object.assign(p,{x:0,z:0});Object.assign(m.ball,{x:.9,z:0,vx:15,owner:null,receiver:7,lastTouch:owner.id,lock:0});m.controlBall(0);assert.equal(m.ball.owner,null);m.ball.x=.3;m.controlBall(0);assert.equal(m.ball.owner,p.id);
+test('interceptação passiva funciona dentro de 1 m e não alcança a bola fora da margem',()=>{
+ const {m,p,owner}=duel();Object.assign(owner,{x:5,z:0,action:'pass'});Object.assign(m.players[7],{x:10,z:0});Object.assign(p,{x:0,z:0});Object.assign(m.ball,{x:1.1,z:0,vx:15,owner:null,receiver:7,lastTouch:owner.id,lock:0});m.controlBall(0);assert.equal(m.ball.owner,null);m.ball.x=.9;m.controlBall(0);assert.equal(m.ball.owner,p.id);
 });

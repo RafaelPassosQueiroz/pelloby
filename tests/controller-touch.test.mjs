@@ -20,7 +20,7 @@ test('controle móvel: múltiplos dedos, corrida por pressão e pulo do replay',
  await page.evaluate(()=>{window.__padTouchEvents=[];for(const type of ['pointerdown','pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,event=>window.__padTouchEvents.push({type,id:event.pointerId,target:event.target.id||event.target.dataset?.control||event.target.tagName}),true);});
  const stick=await page.locator('#pad-stick').boundingBox(),run=await page.locator('#pad-run').boundingBox(),pass=await page.locator('.pad-a').boundingBox();assert.ok(stick&&run&&pass);
  const cluster=await page.locator('.pad-buttons').boundingBox();assert.ok(cluster);assert.ok(pass.width>=80);
- assert.ok(run.x>=cluster.x+cluster.width);assert.ok(Math.abs(run.y+run.height-(cluster.y+cluster.height))<1);assert.ok(cluster.y>=0&&cluster.y+cluster.height<=390);
+ assert.ok(Math.abs(run.x-(pass.x+pass.width))<1);assert.ok(run.y>pass.y);assert.ok(run.width>run.height*1.25);assert.ok(run.x+run.width>cluster.x+cluster.width);assert.ok(Math.abs(run.y+run.height-(cluster.y+cluster.height))<1);assert.ok(cluster.y>=0&&cluster.y+cluster.height<=390);
  const client=await context.newCDPSession(page),finger=(id,box,dx=0)=>({id,x:box.x+box.width/2+dx,y:box.y+box.height/2,radiusX:6,radiusY:6,force:1});
  const move=finger(1,stick,stick.width*.28),running=finger(2,run);
  const touch=(type,points)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:points});
@@ -30,32 +30,34 @@ test('controle móvel: múltiplos dedos, corrida por pressão e pulo do replay',
  await touch('touchStart',[move,running]);await waitFor(message=>message.type==='input'&&message.x>.5&&message.buttons===16);
  for(const [bit,selector,action] of [[1,'.pad-a','pass'],[4,'.pad-x','cross'],[8,'.pad-y','through']]){
   const box=await page.locator(selector).boundingBox(),held=finger(3,box);actions.length=0;messages.length=0;
-  await touch('touchStart',[move,running,held]);await waitFor(message=>message.type==='input'&&message.buttons===(16|bit));
-  assert.equal(actions.length,1);assert.equal(actions[0].action,action);assert.equal(actions[0].power,presetPassPower(action));assert.equal(remote.charge,null);
-  await page.waitForTimeout(900);assert.equal(actions.length,1);assert.ok(remote.sprint);assert.ok(remote.x>.5);
-  messages.length=0;await touch('touchEnd',[held]);await waitFor(message=>message.type==='input'&&message.buttons===16);assert.equal(actions.length,1);
+  await touch('touchStart',[move,running,held]);await waitFor(message=>message.type==='input'&&message.buttons===16);
+  assert.equal(actions.length,0);assert.equal(remote.charge,null);
+  await page.waitForTimeout(900);assert.equal(actions.length,0);assert.ok(remote.sprint);assert.ok(remote.x>.5);
+  messages.length=0;await touch('touchEnd',[held]);await waitFor(()=>actions.length===1);await waitFor(message=>message.type==='input'&&message.buttons===16);
+  assert.equal(actions[0].action,action);assert.equal(actions[0].power,presetPassPower(action));assert.equal(remote.charge,null);
   const tapped=finger(4,box);await touch('touchStart',[move,running,tapped]);await touch('touchEnd',[tapped]);await waitFor(()=>actions.length===2);
   await page.locator(selector).evaluate(button=>button.click());await waitFor(()=>actions.length===3);
   assert.ok(actions.every(item=>item.action===action&&item.power===presetPassPower(action)&&item.sprint&&item.x>.5));
  }
  const shot=finger(5,await page.locator('.pad-b').boundingBox());actions.length=0;await touch('touchStart',[move,running,shot]);await touch('touchEnd',[shot]);await waitFor(()=>actions.length===1);assert.equal(actions[0].action,'shot');assert.ok(actions[0].power<.25);assert.ok(actions[0].sprint);
  await page.locator('.pad-b').evaluate(button=>button.click());await waitFor(()=>actions.length===2);assert.equal(actions[1].action,'shot');assert.ok(actions[1].sprint);assert.ok(actions[1].x>.5);
- const tech=await page.locator('#pad-technique').boundingBox(),body=await page.locator('#pad-body').boundingBox();assert.ok(tech&&body);assert.ok(tech.x>=cluster.x+cluster.width);assert.ok(tech.y+tech.height<=body.y);assert.ok(body.y+body.height<=run.y);assert.ok(tech.width>=pass.width&&body.width>=pass.width&&run.width>=pass.width);
- let technical=finger(9,tech),bracing=finger(10,body);messages.length=0;await touch('touchStart',[move,running,technical,bracing]);await waitFor(message=>message.type==='input'&&message.buttons===208&&message.x>.5);assert.ok(remote.sprint&&remote.body);assert.equal(remote.marking,false);
- const cutting={...technical,x:technical.x-24};await touch('touchMove',[move,running,cutting,bracing]);await waitFor(()=>skills.length===1);assert.equal(skills[0],'cutLeft');
- assert.ok(Number.parseFloat(await page.locator('.pad-tech-knob').evaluate(knob=>knob.style.getPropertyValue('--stick-x')))<-5);
- await touch('touchEnd',[technical,bracing]);await waitFor(message=>message.type==='input'&&message.buttons===16);assert.equal(skills.length,1);
- technical=finger(11,tech);await touch('touchStart',[move,running,technical]);await touch('touchEnd',[technical]);await waitFor(()=>skills.length===2);assert.equal(skills[1],'touch');assert.ok(remote.sprint&&remote.x>.5);
- const circle=finger(13,tech);await touch('touchStart',[move,running,circle]);
- for(let i=0;i<=24;i++){const angle=i*Math.PI/12;await touch('touchMove',[move,running,{...circle,x:circle.x+Math.cos(angle)*22,y:circle.y+Math.sin(angle)*22}]);}
- await waitFor(()=>skills.length===3);assert.equal(skills[2],'stepoverRight');
- await touch('touchMove',[move,running,{...circle,x:circle.x-48}]);await waitFor(()=>skills.length===4);assert.equal(skills[3],'cutLeft');await touch('touchEnd',[circle]);
- assert.equal(Number.parseFloat(await page.locator('.pad-tech-knob').evaluate(knob=>knob.style.getPropertyValue('--stick-x'))),0);assert.ok(remote.sprint&&remote.x>.5);
+ const body=await page.locator('#pad-body').boundingBox();assert.ok(body);assert.equal(await page.locator('#pad-technique').count(),0);assert.ok(await page.locator('#pad-dribble-indicator').count());assert.ok(body.y+body.height<=run.y);assert.ok(run.width>=pass.width);
+ const xButton=await page.locator('.pad-x').boundingBox(),bButton=await page.locator('.pad-b').boundingBox();assert.ok(xButton&&bButton);
+ const cutting=finger(9,xButton);messages.length=0;await touch('touchStart',[move,running,cutting]);await touch('touchMove',[move,running,{...cutting,x:bButton.x+bButton.width/2,y:cutting.y}]);await waitFor(()=>skills.length===1);assert.equal(skills[0],'cutRight');assert.ok(await page.locator('#pad-dribble-indicator.is-active').count());await touch('touchEnd',[cutting]);assert.ok(remote.sprint&&remote.x>.5);
+ // Arrastos curtos dentro de um botão, no vão central e saindo de B cancelam
+ // a ação de bola sem exigir que o dedo alcance outra tecla.
+ const gap={x:cluster.x+cluster.width/2,y:cluster.y+cluster.height/2,radiusX:6,radiusY:6,force:1};
+ for(const [id,start,dx,dy,expected] of [[11,finger(11,xButton),24,0,'cutRight'],[12,{...gap,id:12},0,-24,'cutForward'],[13,finger(13,bButton),0,24,'cutBack'],[14,{...gap,id:14},-24,0,'cutLeft']]){
+  skills.length=0;actions.length=0;messages.length=0;await touch('touchStart',[move,running,start]);await touch('touchMove',[move,running,{...start,x:start.x+dx,y:start.y+dy}]);await waitFor(()=>skills.length===1);await touch('touchEnd',[start]);await page.waitForTimeout(80);
+  assert.deepEqual(skills,[expected],`gesto ${id}`);assert.equal(actions.length,0,`gesto ${id} não deve executar passe/chute`);assert.ok(remote.sprint&&remote.x>.5);
+ }
+ actions.length=0;skills.length=0;const centerTap={...gap,id:15};await touch('touchStart',[move,running,centerTap]);await touch('touchEnd',[centerTap]);await page.waitForTimeout(80);assert.equal(actions.length,0);assert.equal(skills.length,0);
+ const bracing=finger(10,body);messages.length=0;state.attacking=false;state.hasPossession=false;publish();await page.locator('#label-body').filter({hasText:'MARCAR'}).waitFor();await touch('touchStart',[move,running,bracing]);await waitFor(message=>message.type==='input'&&message.buttons===144);assert.ok(remote.marking);await touch('touchEnd',[bracing]);
  messages.length=0;await touch('touchEnd',[running]);await waitFor(message=>message.type==='input'&&message.buttons===0&&message.x>.5);
  messages.length=0;await touch('touchEnd',[move]);await waitFor(message=>message.type==='input'&&message.buttons===0&&message.x===0&&message.z===0);
 
- state.attacking=false;state.hasPossession=false;publish();await page.locator('#label-technique').filter({hasText:'MARCAR'}).waitFor();technical=finger(12,tech);messages.length=0;await touch('touchStart',[technical]);await waitFor(message=>message.type==='input'&&message.buttons===64);assert.ok(remote.marking);state.attacking=true;state.hasPossession=true;publish();await page.locator('#label-technique').filter({hasText:'TÉCNICA'}).waitFor();await touch('touchEnd',[technical]);assert.equal(skills.length,4);
- await page.setViewportSize({width:568,height:320});for(const selector of ['#pad-stick','#pad-technique','#pad-body','.pad-action-zone']){const box=await page.locator(selector).boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=568&&box.y+box.height<=320,selector+' precisa caber na tela menor.');}
+ state.attacking=true;state.hasPossession=true;publish();await page.locator('#label-body').filter({hasText:'PROTEGER'}).waitFor();
+ await page.setViewportSize({width:568,height:320});for(const selector of ['#pad-stick','#pad-body','.pad-action-zone']){const box=await page.locator(selector).boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=568&&box.y+box.height<=320,selector+' precisa caber na tela menor.');}
 
  state.phase='replay';publish();await page.locator('[data-command="skip-replay"]').click();await waitFor(message=>message.type==='command'&&message.command==='skip-replay');
  state.screen='select';publish();await page.locator('.pad-rated-teams').waitFor();assert.equal(await page.locator('.athlete-card').count(),10);assert.equal(await page.locator('.athlete-overall').first().innerText(),'93\nGER');

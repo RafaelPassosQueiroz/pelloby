@@ -1,8 +1,9 @@
 /** Direção de arte. Estes parâmetros não alteram capacidades técnicas dos atletas. */
 export const VISUAL={
- lighting:{sunIntensity:3.15,skyIntensity:.92,exposure:1.03,sunPosition:[-26,34,-19] as const,shadowExtent:34},
+ lighting:{sunIntensity:2.1,skyIntensity:1.2,exposure:1.03,sunPosition:[-26,34,-19] as const,shadowExtent:27},
+ lod:{highEnterPixels:100,highExitPixels:84,lowEnterPixels:40,lowExitPixels:48,midBodyCell:.045,midHeadCell:.018,lowBodyCell:.09,lowHeadCell:.036},
  pitch:{stripeWidth:4,bladeCount:105000,bladeHeight:.027,bladeWidth:.007,windStrength:.004},
- camera:{height:13.6,distance:20.6,fov:44,follow:.81,lookAhead:.18,smoothing:2.5,zoomOutAtSpeed:.022},
+ camera:{height:17.8,distance:26.8,distanceScale:.85,fov:44,follow:.81,lookAhead:.18,smoothing:2.5,zoomOutAtSpeed:.022},
  crowd:{fill:.91,seed:281,countPerLongRow:70,rows:8},
 } as const;
 export interface AthleteLook {ancestry:number;jaw:number;headWidth:number;faceLength:number;noseWidth:number;noseDepth:number;shoulders:number;hair:'cropped'|'coils'|'braids'|'taper'|'quiff'|'parted'|'fringe';hairHeight:number;beard:number;boot:string;tips?:string;tattoos?:boolean;}

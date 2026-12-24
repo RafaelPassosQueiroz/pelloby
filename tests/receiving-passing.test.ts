@@ -118,8 +118,8 @@ test('chute bem dosado entra alto e chute excessivamente carregado pode passar d
  function atGoal(power:number){const m=scene(),shot=shotDelivery(power,10,true);Object.assign(m.ball,{x:10,z:0,vx:shot.speed,vy:shot.vertical,owner:null});let steps=0;while(m.ball.x<20.12&&steps++<600)integrateBall(m.ball,C.match.step,[]);assert.ok(m.ball.x>=20.12);return m.ball.y;}
  assert.ok(atGoal(.8)>1);assert.ok(atGoal(.8)<C.pitch.goalHeight-C.ball.radius);assert.ok(atGoal(1)>C.pitch.goalHeight+C.ball.radius);
 });
-test('curva de força e altura do chute adversário permanece preservada',()=>{
- assert.deepEqual(shotDelivery(.5,12),{speed:20,vertical:.8+.5*1.7+3*.16});
+test('chute adversário acompanha o ritmo da bola e preserva a curva de altura',()=>{
+ assert.deepEqual(shotDelivery(.5,12),{speed:20*C.pace.ball,vertical:.8+.5*1.7+3*.16});
 });
 for(const kind of ['pass','cross','through'] as const)test(`${kind}: duração não altera alvo, velocidade, altura ou tempo do passe do usuário`,()=>{
  const deliveries=[0,.5,1].map(power=>{const m=scene();m.perform(m.players[4],kind,power,{x:1,z:0},true);return {vx:m.ball.vx,vz:m.ball.vz,vy:m.ball.vy,receiver:m.ball.receiver,time:m.ball.passTime};});

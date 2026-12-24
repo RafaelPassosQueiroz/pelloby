@@ -11,7 +11,7 @@ export class RemoteInput {
  skill:Dribble|undefined;skillOwner:number|undefined;
  private sequence=-1;
  private bodyDefence=false;
- accept(frame:RemoteFrame,enabled:boolean,attacking:boolean,now:number,hasPossession=attacking,canSwitch=true,duel?:{playerId:number;allowed:boolean}){
+ accept(frame:RemoteFrame,enabled:boolean,attacking:boolean,now:number,hasPossession=attacking,canSwitch=true,duel?:{playerId:number;allowed:boolean},penaltyRole?:'shooter'|'keeper'|null){
   if(!Number.isSafeInteger(frame.seq)||frame.seq<=this.sequence||!Number.isFinite(frame.x)||!Number.isFinite(frame.z)||!Number.isInteger(frame.buttons)||frame.buttons<0||frame.buttons>BUTTON_MASK)return;
   this.sequence=frame.seq;this.connected=true;const previous=this.buttons;this.buttons=frame.buttons;
   if(!(this.buttons&BUTTON.body))this.bodyDefence=false;
@@ -23,8 +23,11 @@ export class RemoteInput {
   if(!hasPossession){this.charge=null;this.skill=undefined;}
   if(frame.skill&&SKILL_KINDS.includes(frame.skill)&&duel?.allowed&&hasPossession&&frame.skillOwner===duel.playerId){this.skill=frame.skill;this.skillOwner=frame.skillOwner;}
   const magnitude=Math.hypot(frame.x,frame.z),scale=magnitude>1?1/magnitude:1;this.x=frame.x*scale;this.z=frame.z*scale;
-  if(!hasPossession&&canSwitch&&(this.buttons&BUTTON.a)&&!(previous&BUTTON.a)){if(this.onSwitchPlayer)this.onSwitchPlayer();else this.switchPending=true;}
+  if(penaltyRole==='keeper'&&(this.buttons&BUTTON.a)&&!(previous&BUTTON.a))this.pending={action:'keeperDive',power:0};
+  else if(!hasPossession&&canSwitch&&(this.buttons&BUTTON.a)&&!(previous&BUTTON.a)){if(this.onSwitchPlayer)this.onSwitchPlayer();else this.switchPending=true;}
   for(const [button,action] of ATTACK_ACTIONS){
+   if(penaltyRole==='keeper')continue;
+   if(penaltyRole==='shooter'&&button!==BUTTON.b)continue;
    if((this.buttons&button)&&!(previous&button)){
     if(attacking){const power=presetPassPower(action);if(power!==null){this.charge=null;if(hasPossession)this.pending={action,power};}else if(hasPossession)this.charge={code:'remote-'+button,start:now,action};}
     else{const defensive=DEFENCE_ACTIONS.find(([mask])=>mask===button);if(defensive)this.pending={action:defensive[1],power:0};}

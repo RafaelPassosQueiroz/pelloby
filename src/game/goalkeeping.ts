@@ -5,7 +5,7 @@ import type {Ball,InputFrame,Player} from './types.ts';
 import {profileFor,type KeeperRatings} from '../ratings.ts';
 
 interface Point {x:number;y:number;z:number;}
-export interface ShotFlight {player:number;team:TeamId;distance:number;speed:number;mandatory:boolean;boost:number;plane:number;plan:Point|null;onTargetCounted:boolean;age:number;}
+export interface ShotFlight {player:number;team:TeamId;distance:number;speed:number;mandatory:boolean;boost:number;plane:number;plan:Point|null;onTargetCounted:boolean;age:number;penalty?:boolean;}
 const side=(team:TeamId)=>team===0?1:-1;
 
 function predictAtPlane(ball:Ball,x:number,direction:number):Point|null{
@@ -42,7 +42,7 @@ export function assistedKeeperIntent(shot:ShotFlight|null,keeper:Player,b:Ball):
 }
 
 /** Contato varrido: a bola para no ponto da defesa, antes de cruzar a linha. */
-export function keeperCatchPoint(shot:ShotFlight|null,keeper:Player,before:Ball,b:Ball):Point|null{
+export function keeperCatchPoint(shot:ShotFlight|null,keeper:Player,before:Ball,b:Ball,diving?:{reach:number;height:number}):Point|null{
  if(!shot||keeper.team===shot.team||b.owner!==null)return null;
  const direction=side(shot.team);if(b.vx*direction<=0)return null;
  if(shot.mandatory&&(before.x-shot.plane)*direction<=0&&(b.x-shot.plane)*direction>=0){
@@ -51,7 +51,7 @@ export function keeperCatchPoint(shot:ShotFlight|null,keeper:Player,before:Ball,
  if(keeper.cooldown>.1||(!shot.mandatory&&b.lastTouch!==shot.player)||b.x*direction<C.pitch.length/2-C.pitch.areaDepth)return null;
  const dx=b.x-before.x,dz=b.z-before.z,t=clamp(((keeper.x-before.x)*dx+(keeper.z-before.z)*dz)/(dx*dx+dz*dz||1),0,1);
  const profile=profileFor(keeper),ratings=profile.ratings as KeeperRatings,capture=clamp(1-Math.max(0,Math.hypot(b.vx,b.vz)-18)*(99-ratings.CAP)*.001,.7,1);
- const point={x:before.x+dx*t,z:before.z+dz*t,y:before.y+(b.y-before.y)*t},reach=profile.physical.catchReach*capture+shot.boost*C.goalkeeping.extraReach;
- if(dist(point,keeper)>reach||point.y>profile.physical.catchHeight+shot.boost*C.goalkeeping.extraHeight)return null;
+ const point={x:before.x+dx*t,z:before.z+dz*t,y:before.y+(b.y-before.y)*t},reach=profile.physical.catchReach*capture+shot.boost*C.goalkeeping.extraReach+(diving?.reach??0);
+ if(dist(point,keeper)>reach||point.y>profile.physical.catchHeight+shot.boost*C.goalkeeping.extraHeight+(diving?.height??0))return null;
  return point;
 }

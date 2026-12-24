@@ -41,7 +41,7 @@ export function groundDelivery(distance:number,arrivalSpeed:number){
 export function targetedDelivery(p:Player,target:Player,ball:Ball,kind:'pass'|'cross'|'through',power:number,assisted=false){
  const skills=profileFor(p).skills,technical=kind==='cross'?skills.cross:kind==='through'?skills.through:dist(ball,target)>12?skills.longPass:skills.shortPass;
  const dir=p.team===0?1:-1,margin=kind==='through'?C.passing.throughTargetMargin:C.passing.targetMargin,v=norm(target.vx,target.vz),moving=Math.hypot(target.vx,target.vz)>.5;
- const deliveryQuality=executionQuality(p,norm(target.x-ball.x,target.z-ball.z)),technicalScale=1+(technical-82)*.006,endSpeed=(assisted?C.passing.userArrivalMin+(C.passing.userArrivalMax-C.passing.userArrivalMin)*power:kind==='through'?4+power*8:2.8+power*7)*technicalScale*deliveryQuality;let time=Math.max(.25,dist(ball,target)/(assisted?20:11)),x=target.x,z=target.z,speed=0,vy=0;
+ const deliveryQuality=executionQuality(p,norm(target.x-ball.x,target.z-ball.z)),technicalScale=1+(technical-82)*.006,endSpeed=(assisted?C.passing.userArrivalMin+(C.passing.userArrivalMax-C.passing.userArrivalMin)*power:kind==='through'?4+power*8:2.8+power*7)*technicalScale*deliveryQuality*C.pace.ball;let time=Math.max(.25,dist(ball,target)/(assisted?20:11)),x=target.x,z=target.z,speed=0,vy=0;
  for(let i=0;i<4;i++){
   const prediction=Math.min(time*(kind==='through'?.85:.7)*(.92+skills.vision*.001),kind==='through'?1.15:.8);
   const lead=kind==='through'?C.passing.throughLead*(.55+power*.45):0;
@@ -49,7 +49,7 @@ export function targetedDelivery(p:Player,target:Player,ball:Ball,kind:'pass'|'c
   z=clamp(target.z+target.vz*prediction+(moving?v.z:0)*lead,-C.pitch.width/2+margin,C.pitch.width/2-margin);
   const d=Math.hypot(x-ball.x,z-ball.z);
   if(kind==='cross'){
-   const height=(assisted?C.passing.userCrossHeightMin+power*C.passing.userCrossHeightRange+clamp(d*.02,0,.65):1.5+power*2.5+clamp(d*.035,0,1))*(1.14-technical*.0015);time=Math.max(Math.sqrt(8*height/C.ball.gravity),d/((12+power*7)*technicalScale*deliveryQuality));
+   const height=(assisted?C.passing.userCrossHeightMin+power*C.passing.userCrossHeightRange+clamp(d*.02,0,.65):1.5+power*2.5+clamp(d*.035,0,1))*(1.14-technical*.0015);time=Math.max(Math.sqrt(8*height/C.ball.gravity),d/((12+power*7)*technicalScale*deliveryQuality))/C.pace.ball;
    speed=d*C.ball.airDrag/(1-Math.exp(-C.ball.airDrag*time));vy=(C.ball.radius-ball.y+.5*C.ball.gravity*time*time)/time;
   }else{
    const toward=norm(x-ball.x,z-ball.z),targetSpeed=target.vx*toward.x+target.vz*toward.z;

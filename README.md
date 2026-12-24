@@ -96,7 +96,7 @@ Os principais parâmetros estão em **src/config.ts**:
 - `dribbleControl`: influência de DRI/DEF sobre a precisão exigida no bote, exposição da bola e controle na saída do drible.
 - `slide`: dimensão da perna, altura de interceptação e amortecimento/desvio do carrinho.
 - `ai`: posicionamento do goleiro, distância de chute e tempo entre passes. `ai.attack` regula decisões ofensivas e corridas de apoio; `ai.defence` regula antecipação, acompanhamento de marcadores e corridas de recomposição.
-- `render`: orçamento de pixels, escala mínima de resolução e simplificação dos atletas. As sombras em tempo real ficam desativadas. A câmera e a aparência dos atletas ficam em `src/render/visual-config.ts`.
+- `render`: orçamento de pixels, escala mínima, simplificação dos atletas e mapa de sombras de 1024 px. A câmera, luz e LOD ficam em `src/render/visual-config.ts`.
 - `TEAMS`: escalações, números e características físicas/visuais.
 
 Em **src/ratings.ts** ficam as notas, pé dominante/fraco, subatributos, cálculo do overall e multiplicadores individuais sobre as bases de `config.ts`. A apresentação das notas fica em `ratings-view.ts` e `ratings.css`.
@@ -121,13 +121,13 @@ src/
     math.ts, types.ts     Contratos e funções compartilhadas
   render/
     renderer.ts           Cena, iluminação e apresentação
-    stadium.ts            Campo, arquibancadas, torcida e gols
+    courtyard.ts          Campo ativo, concreto, postes, gols e grama PBR
     player-model.ts       Atletas com malha anatômica CC0
     human-geometry.ts     Formas corporais e pesos de articulação
     athlete-animator.ts   Passada, apoio dos pés e poses
     visual-config.ts     Direção de arte e câmera
-    pitch.ts             Gramado PBR e lâminas instanciadas
-    crowd.ts             Torcida humana instanciada
+    pitch.ts             Caminho antigo de arena, não usado pela cena ativa
+    crowd.ts             Caminho antigo de torcida, não usado pela cena ativa
     goals.ts             Balizas e redes flexíveis
     surroundings.ts      Arquitetura externa e vegetação
     postprocessing.ts    Antisserrilhamento e tratamento da imagem
@@ -153,6 +153,8 @@ npm run preview
 
 ## Validação realizada
 
+Na atualização visual de 2026-12-24, a build de produção passou. Após a câmera ser aproximada, uma amostra em Edge headless a 1440 × 900 por 15 s registrou 98,4 FPS médios, 10,16 ms médios, p95 de 16,7 ms, p99 de 16,9 ms, 131 draws, 94.814 triângulos e 21 texturas. WASD deslocou o jogador selecionado em 2,291 m durante 700 ms, sem erros no console. As medições variam entre execuções e não comprovam desempenho no computador do usuário; `npm run perf:audit` repete a amostra.
+
 Na versão 3.1.1, `npm run test:screen-dribbling` cobre cortes conforme a imagem com câmeras/posições diferentes, ambos os times e diferentes orientações do corpo, incluindo saída da pedalada e corte contrário à corrida. Também cobre impulso mais forte, diferença de domínio por habilidade, contato preciso, bola exposta e fim da proteção. Foram exercitadas as partes afetadas de entrada, x1 e desarme, sem rodada final gráfica ou de FPS.
 
 Na versão 3.1, os casos direcionados incluem interceptação de carrinho nos dois times, bola rápida atravessando a perna entre passos, contato alto/baixo, preparação, recuperação e desvio de bolas fortes. Também incluem gestos circulares nos dois sentidos, corte com o mesmo dedo após pedalar, toque curto e a sequência pedalada → corte → chute, além das diferenças ampliadas de atributos. Use `npm run test:dribbling-sliding` e `npm run test:duel-input`. Não é necessária uma rodada final gráfica ou de FPS.
@@ -177,7 +179,7 @@ Na versão 2.5, passaram os 50 casos de domínio/passe/finalização/replay, os 
 
 Na versão 2.4, foram acrescentados testes específicos da entrada do controle e da ponte WebSocket local, além da compilação de produção com página móvel separada. A validação em um celular físico e no Wi-Fi do usuário permanece pendente; não foi executada uma rodada final de testes gráficos ou de desempenho.
 
-Na versão 2.1 foi gerada a compilação de produção. Não foi executada uma bateria final de navegador ou medição de FPS, respeitando a preferência do usuário. A redução dos recursos de renderização não é uma garantia de taxa de quadros em qualquer computador.
+Os parágrafos históricos abaixo registram validações de versões anteriores; a validação desta reconstrução visual está resumida acima.
 
 Os itens abaixo se referem à primeira versão. Na reconstrução visual 2, a compilação é usada para gerar a entrega; os testes finais de navegador, jogabilidade e desempenho não são executados, conforme solicitado. As capturas em `artifacts/` são da versão anterior e não representam os novos gráficos.
 
@@ -189,7 +191,7 @@ Os itens abaixo se referem à primeira versão. Na reconstrução visual 2, a co
 
 ## Fidelidade e limites desta versão
 
-Esta é uma implementação jogável em evolução; **não reproduz o acabamento gráfico, as animações capturadas ou a complexidade de IA de EA Sports FC/eFootball**. Os atletas usam a malha anatômica contínua HM08 do MakeHuman, sob licença CC0, com formas masculinas/atléticas, altura, porte, tom de pele e cabelo diferenciados. Rostos e penteados são aproximações artísticas baseadas nas fotos fornecidas, sem escaneamentos ou garantia de semelhança facial. A torcida usa versões simplificadas dessa malha para limitar o custo de renderização.
+Esta é uma implementação jogável em evolução; **não reproduz o acabamento gráfico, as animações capturadas ou a complexidade de IA de EA Sports FC/eFootball**. Os atletas usam a malha anatômica contínua HM08 do MakeHuman, sob licença CC0, com formas masculinas/atléticas, altura, porte, tom de pele e cabelo diferenciados. Rostos e penteados são aproximações artísticas baseadas nas referências locais, sem escaneamentos ou garantia de semelhança facial. O cenário ativo não renderiza torcida.
 
 Os uniformes e emblemas são desenhos originais inspirados nos clubes, sem patrocinadores; **os escudos não são arquivos oficiais licenciados**. Nomes de clubes e atletas permanecem de seus respectivos titulares. A entrega não inclui autorização comercial de marcas, imagens ou direitos de personalidade. Os recursos gráficos de terceiros usados na versão 2 são o corpo e formas anatômicas CC0 do MakeHuman e os mapas PBR CC0 Grass004 do ambientCG. Veja [assets/ATTRIBUTION.md](assets/ATTRIBUTION.md). Não foram extraídos recursos dos jogos ou dos vídeos de referência. O Three.js é disponibilizado sob licença MIT, incluída em suas dependências.
 

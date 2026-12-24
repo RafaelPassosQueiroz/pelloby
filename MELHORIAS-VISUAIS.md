@@ -1,51 +1,35 @@
-# Reconstrução visual — versão 2
+# Pelloby — apresentação e desempenho
 
-**Documento histórico.** A versão atual 2.1 prioriza a jogabilidade e substitui esta ambientação pelo pátio leve descrito em [MODO-PATIO.md](MODO-PATIO.md).
+Esta etapa mantém intactas as regras, controles, física e IA. Ela reconstrói a apresentação ativa do pátio usando a referência de campo compacto, gramado natural, jogadores proporcionais e câmera esportiva panorâmica.
 
-Esta etapa altera a apresentação do jogo existente. Campo de 40 × 25 m, gols de 4,5 × 2,2 m, equipes 5v5, duração, controles, IA e física independente da bola permanecem como base da partida.
+## O que está ativo
 
-## Atletas
+- Campo de 40 × 25 m sobre uma superfície plana, sem lâminas de grama em 3D.
+- Texturas locais CC0 de cor, normais e rugosidade em [assets/source/turf-optimized](assets/source/turf-optimized). As marcações ficam em uma camada transparente leve, com faixas de corte no material.
+- Luz ambiente e uma luz direcional. Sombras dinâmicas PCF de 1024 px cobrem uma área limitada ao campo e ao concreto próximo; sombras de contato continuam instanciadas.
+- Atletas baseados na malha MakeHuman CC0 do projeto, com proporções individuais já configuradas, cabelo de superfície, uniformes sem patrocinadores e materiais PBR. Não são escaneamentos faciais nem prometem semelhança de captura.
+- Três níveis de detalhe escolhidos pela altura projetada do atleta na tela, com histerese para evitar troca repetida perto dos limites. Os limites e simplificações estão em `VISUAL.lod`.
+- Textura do uniforme reduzida de 1024 × 512 para 512 × 256. O material ainda contém número, nome, cor do clube e escudo.
+- Câmera elevada com acompanhamento suavizado. A distância foi reduzida em cerca de 26% para dar mais presença aos jogadores; nos extremos, o gol oposto pode sair do quadro.
+- O cenário permanece limitado ao concreto, postes, gols e jogadores. Não há torcida, arquibancada, vegetação nem prédios.
+- `RenderBudget` continua reduzindo apenas a resolução interna quando a média de quadros cai. Não muda a simulação nem os comandos.
 
-Os volumes geométricos separados foram substituídos por uma malha humana contínua do MakeHuman HM08, com aproximadamente 26 mil triângulos por corpo. Os pesos interpolados entre ossos permitem flexão na mesma superfície, incluindo ombros, cotovelos, quadris, joelhos e tornozelos.
+## Parâmetros
 
-Foram acrescentados porte atlético, variações de mandíbula e nariz, proporções independentes de cabeça e tronco, cabelos com geometria de superfície/mechas, barba e acabamento das chuteiras. As fotografias locais dos dez jogadores foram consultadas para orientar essas aproximações, incluindo a foto AVIF de Yamal. A semelhança continua artística, sem escaneamento facial.
+- `src/render/visual-config.ts`: altura e recuo da câmera, luz, área de sombras, limites de LOD e silhuetas individuais.
+- `src/config.ts`, bloco `render`: teto de pixels, escala mínima e resolução do mapa de sombras.
+- `src/render/courtyard.ts`: textura do gramado, marcações, concreto, postes e gols.
+- `src/render/player-model.ts`: materiais e alternância entre LODs.
+- `src/render/athlete-animator.ts`: animações esqueléticas existentes.
 
-Pele, camisa, shorts, meiões e chuteiras usam materiais diferentes. O tecido tem microtrama e brilho de fibras; a pele recebe relevo fino e variações de cor. Há números, nomes, gola, detalhes do uniforme e emblemas desenhados, sem patrocinadores. As cores dos goleiros foram ajustadas às fotos fornecidas.
+## Executar e medir
 
-## Câmera e escala
+No Windows, abra `Iniciar Jogo.cmd`. Depois de qualquer mudança, rode `npm run build` antes de abrir a versão compilada.
 
-A configuração principal passa de 27 m de altura e 29 m de recuo para **13,6 m e 20,6 m**. O enquadramento acompanha a região da jogada e antecipa suavemente a direção da bola. Ele deixa de depender de mostrar todo o campo de uma vez. O replay usa uma câmera mais baixa, com posições interpoladas e movimento em ritmo reduzido.
+Para medir a build de produção, execute `npm run preview -- --port 4173` em um terminal e, em outro, `npm run perf:audit`. O script abre Edge em 1440 × 900, inicia uma partida e registra FPS, tempos de quadro, chamadas de desenho, triângulos, geometrias, texturas e heap. Também aceita duração e captura opcionais: `npm run perf:audit -- http://127.0.0.1:4173/?perf=1 15 artifacts\perf.png`. O acesso de diagnóstico só aparece na URL com `?perf=1`.
 
-A dimensão física dos atletas e do campo foi preservada. Não há desfoque de miniatura nem efeito tilt-shift.
+## Limites da medição
 
-## Gramado
+Em 15 s a 1440 × 900, a build anterior sem sombras teve 120 FPS médios, p95 de 8,5 ms, 67 draws e 67.790 triângulos. Após aproximar a câmera, uma amostra da build de produção mediu 98,4 FPS, 10,16 ms médios, p95 de 16,7 ms, p99 de 16,9 ms, 131 draws, 94.814 triângulos e 21 texturas. A variação entre execuções headless é relevante; compare no computador-alvo antes de fixar expectativas de FPS. O smoke test de WASD moveu o jogador selecionado em 2,291 m durante 700 ms; não houve erros no console.
 
-Mapas PBR locais de cor, relevo normal, rugosidade e oclusão ambiente compõem o piso. O material acrescenta faixas de corte discretas, variação em diferentes escalas, desgaste leve próximo dos gols e pintura integrada à superfície. Uma camada instanciada de 105 mil lâminas acrescenta relevo e variação sob luz oblíqua, com movimento discreto.
-
-## Arena e entorno
-
-A arquibancada agora inclui assentos com encosto, degraus, corredores, corrimãos, acessos, túnel, divisões de setores e cobertura com estrutura treliçada. Há bancos técnicos, placas modulares, drenagem e um placar físico no cenário.
-
-A torcida usa versões simplificadas da malha humana em poses sentadas e em pé, com diferentes roupas, tons de pele, porte, orientação e pequenos movimentos. Árvores com copas irregulares, construções, caminhos e relevo distante preenchem o entorno.
-
-As balizas têm ferragens, suportes e redes em superfícies flexíveis. A rede possui reação visual após o gol.
-
-## Luz, imagem e animações
-
-O céu atmosférico também fornece a iluminação ambiente dos materiais. A luz solar, os reflexos, as sombras e a exposição foram reorganizados para dar mais volume. As sombras têm resolução de 4096 e o tratamento da imagem usa AgX, antisserrilhamento por múltiplas amostras e acabamento leve de cor/nitidez.
-
-A passada depende da distância percorrida. Uma solução de duas articulações posiciona joelhos e tornozelos; tronco e braços fazem contramovimento. As ações têm transições interpoladas, com diferenças visuais entre passe, passe alto, chute, contato, carrinho, salto, defesa e comemoração. O goleiro tem postura de prontidão. Pausar a partida também congela a animação da cena.
-
-## Ajustes
-
-- `src/render/visual-config.ts`: aparência individual, câmera, luz, grama e densidade da torcida.
-- `src/config.ts`: escalações, cores, dimensões e limite de resolução/sombras.
-- `src/render/athlete-animator.ts`: passada, apoio dos pés e poses de ação.
-- `src/render/human-geometry.ts`: formas anatômicas, pesos e regiões do uniforme.
-- `src/render/pitch.ts`: pintura, textura, faixas e grama geométrica.
-- `src/render/stadium.ts`, `crowd.ts`, `surroundings.ts`: arena, público e entorno.
-- `assets/ATTRIBUTION.md`: origem e licenças dos recursos.
-
-Não foi executada uma rodada de testes finais de navegador, jogabilidade ou desempenho nesta etapa, conforme solicitado. A conferência visual fica com o usuário. O projeto é compilado para gerar os arquivos de execução; isso não substitui a avaliação gráfica no navegador. O custo gráfico aumentou, e não há taxa de quadros garantida nem equivalência ao acabamento de um simulador comercial.
-
-Para abrir: **Iniciar Jogo.cmd**. Se o jogo já estiver aberto, atualize a página; use **Ctrl+F5** caso o navegador mantenha arquivos antigos em cache.
+Os números medidos descrevem Edge headless neste ambiente, com a janela limitada a 120 Hz. Não comprovam desempenho no computador específico do usuário nem o custo de GPU de cada navegador. Faça a comparação final no PC de referência e em condições de resolução iguais. Os modelos continuam sendo aproximações artísticas; sem fotos frontais/laterais de cada atleta ou um escaneamento licenciado, não há base para afirmar fidelidade facial individual.
