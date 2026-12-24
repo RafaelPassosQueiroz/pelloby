@@ -22,7 +22,7 @@ for(const team of [0,1] as const){
  test(`time ${team}: escanteio permanece parado por mais de 9 s, mesmo com movimento e corrida`,()=>{
   const m=new Match(team);m.setRestart('ESCANTEIO',team,19.65*dir,12.2*dir);const taker=m.restart!.taker,ball={x:m.ball.x,z:m.ball.z},start={x:m.controlled.x,z:m.controlled.z};
   for(let i=0;i<1450;i++)m.step(C.match.step,{x:-dir,z:-dir,sprint:true,switchPlayer:true});
-  assert.equal(m.phase,'restart');assert.equal(m.ball.owner,taker);assert.equal(m.selected,taker);assert.equal(m.remaining,C.match.duration);assert.equal(m.ball.x,ball.x);assert.equal(m.ball.z,ball.z);assert.equal(m.controlled.x,start.x);assert.equal(m.controlled.z,start.z);assert.equal(m.passes[team],0);assert.equal(m.shots[team],0);
+  assert.equal(m.phase,'restart');assert.equal(m.ball.owner,taker);assert.equal(m.selected,taker);assert.equal(m.remaining,C.match.halfDuration);assert.equal(m.ball.x,ball.x);assert.equal(m.ball.z,ball.z);assert.equal(m.controlled.x,start.x);assert.equal(m.controlled.z,start.z);assert.equal(m.passes[team],0);assert.equal(m.shots[team],0);
  });
 
  for(const action of ['pass','cross','through','shot'] as const)test(`time ${team}: ${action} libera escanteio uma única vez`,()=>{
@@ -52,10 +52,10 @@ for(const team of [0,1] as const){
 
  test(`defesa ${team}: alas acompanham marcador que corta para o centro`,()=>{
   const m=live(team),base=team*5,other=(1-team)*5,plan=new TacticalPlanner();
-  Object.assign(m.players[base+1],{x:-8*dir,z:0});Object.assign(m.players[base+2],{x:-4*dir,z:7*dir});Object.assign(m.players[base+3],{x:-4*dir,z:-7*dir});Object.assign(m.players[base+4],{x:-2*dir,z:0});
+  Object.assign(m.players[base+1],{x:-8*dir,z:0});Object.assign(m.players[base+2],{x:-4*dir,z:-7*dir});Object.assign(m.players[base+3],{x:-4*dir,z:7*dir});Object.assign(m.players[base+4],{x:-2*dir,z:0});
   Object.assign(m.players[other+1],{x:3*dir,z:0});Object.assign(m.players[other+2],{x:-4*dir,z:dir,vx:-5*dir,vz:-2*dir});Object.assign(m.players[other+3],{x:1*dir,z:-7*dir});Object.assign(m.players[other+4],{x:-1*dir,z:0});
   Object.assign(m.ball,{owner:other+4,lastTouch:other+4,x:-1.5*dir,z:0});plan.update(m.players,m.ball,1);
-  const wing=m.players[base+2],mark=m.players[plan.marks[wing.id]];assert.ok(Math.abs(mark.z)<2);assert.ok(Math.abs(plan.targets[wing.id].z)<3);assert.ok(plan.targets[wing.id].x*dir<mark.x*dir);
+  const wing=m.players[base+3],mark=m.players[plan.marks[wing.id]];assert.ok(Math.abs(mark.z)<2);assert.ok(Math.abs(plan.targets[wing.id].z)<3);assert.ok(plan.targets[wing.id].x*dir<mark.x*dir);
  });
 }
 
@@ -66,7 +66,7 @@ test('pausar cancela cobrança de escanteio ainda guardada durante a preparaçã
 
 function scoredMatch(){
  const m=live();const goal=(team:TeamId,player:number)=>{m.phase='live';m.ball.lastTouch=player;m.goal(team);};
- goal(0,4);goal(1,7);goal(0,2);goal(1,8);goal(1,7);goal(0,4);goal(1,7);m.phase='live';m.remaining=211;return m;
+ goal(0,4);goal(1,7);goal(0,2);goal(1,8);goal(1,7);goal(0,4);goal(1,7);m.phase='live';m.remaining=31;return m;
 }
 
 test('artilheiros somam gols dos dois times, ordenam por quantidade e compartilham posição em empates',()=>{
@@ -80,7 +80,7 @@ test('pausa mostra mesmos gols, estatísticas e ranking, com continuar/sair e re
  const before=JSON.stringify({score:m.score,shots:m.shots,passes:m.passes,players:m.players,ranking:m.report.scorers(m.players),remaining:m.remaining}),html=matchReportHTML(m,['r.svg','b.svg'],'pause');
  assert.match(html,/Partida pausada/);assert.match(html,/01:29 JOGADOS/);assert.match(html,/Artilheiros/);assert.match(html,/Estatísticas/);assert.match(html,/Precisão de passe/);assert.match(html,/id="resume"/);assert.match(html,/id="exit"/);assert.doesNotMatch(html,/id="again"|id="home"|APITO FINAL|Timeline/);
  m.step(2,{x:1,z:0,sprint:true});assert.equal(JSON.stringify({score:m.score,shots:m.shots,passes:m.passes,players:m.players,ranking:m.report.scorers(m.players),remaining:m.remaining}),before);
- m.paused=false;m.step(C.match.step);assert.ok(m.remaining<211);assert.deepEqual(m.score,[3,4]);
+ m.paused=false;m.step(C.match.step);assert.ok(m.remaining<31);assert.deepEqual(m.score,[3,4]);
 });
 
 test('gols contra entram no placar total sem creditar artilharia; partidas novas começam sem ranking',()=>{

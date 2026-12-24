@@ -1,0 +1,73 @@
+{
+  "errors": [],
+  "invalid": 0,
+  "plantedSamples": 636,
+  "meanPlantDriftMeters": 0.008726646388756228,
+  "maxPlantDriftMeters": 0.053676570264034974,
+  "samples": [
+    {
+      "label": "Caminhada",
+      "finalSpeed": 1.8,
+      "pelvisY": 0.9379603400480749
+    },
+    {
+      "label": "Corrida",
+      "finalSpeed": 4.2,
+      "pelvisY": 0.8911607375602355
+    },
+    {
+      "label": "Pique",
+      "finalSpeed": 5.3,
+      "pelvisY": 0.882446538695455
+    },
+    {
+      "label": "Marcação lateral",
+      "finalSpeed": 2.7,
+      "pelvisY": 0.9053565139163441
+    },
+    {
+      "label": "Frenagem",
+      "finalSpeed": 0,
+      "pelvisY": 0.9426676858924607
+    }
+  ],
+  "turnResults": [
+    {
+      "backward": false,
+      "lean": -0.01814399999999879,
+      "finite": true
+    },
+    {
+      "backward": true,
+      "lean": -0.009504000000000037,
+      "finite": true
+    }
+  ],
+  "calls": 26,
+  "triangles": 64479,
+  "actions": [
+    {
+      "anim": "control",
+      "leg": 0.32655246935252497
+    },
+    {
+      "anim": "kick",
+      "action": "pass",
+      "leg": 0.6118114333932478
+    },
+    {
+      "anim": "kick",
+      "action": "cross",
+      "leg": 0.9009355134132989
+    },
+    {
+      "anim": "kick",
+      "action": "shot",
+      "leg": 0.9769996860468758
+    },
+    {
+      "anim": "run",
+      "leg": 0.22711583513768177
+    }
+  ]
+}

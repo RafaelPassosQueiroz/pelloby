@@ -13,7 +13,7 @@ for(const team of [0,1] as const){
   const m=new Match(team),plan=new TacticalPlanner();
   for(const x of [-8,0,10]){
    Object.assign(m.ball,{x:x*dir,z:0,owner:team*5+1});Object.assign(m.players[team*5+1],{x:x*dir,z:0});plan.update(m.players,m.ball,x+30);
-   assert.ok(plan.targets[team*5+2].z*dir>=5.6);assert.ok(plan.targets[team*5+3].z*dir<=-5.6);
+   assert.ok(plan.targets[team*5+3].z*dir>=5.6);assert.ok(plan.targets[team*5+2].z*dir<=-5.6);
    assert.ok(plan.targets[team*5+4].x*dir>x+1.9);
    assert.ok(dist(plan.targets[team*5+2],plan.targets[team*5+3])>11);
   }
@@ -43,6 +43,6 @@ test('alas escolhem espaço lateral livre em vez de ficar sobre um marcador',()=
  const m=new Match(0),plan=new TacticalPlanner();Object.assign(m.ball,{x:0,z:0,owner:1});Object.assign(m.players[1],{x:0,z:0});Object.assign(m.players[7],{x:3.3,z:8.5});plan.update(m.players,m.ball,1);assert.ok(dist(plan.targets[2],m.players[7])>1.5);
 });
 test('saída de bola mantém todos no próprio campo antes do apito',()=>{
- const m=new Match(0);for(let i=0;i<100;i++)m.step(dt);assert.equal(m.phase,'kickoff');assert.equal(m.remaining,C.match.duration);
+ const m=new Match(0);for(let i=0;i<100;i++)m.step(dt);assert.equal(m.phase,'kickoff');assert.equal(m.remaining,C.match.halfDuration);
  for(const p of m.players)assert.ok(p.x*(p.team===0?1:-1)<0);
 });

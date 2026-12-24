@@ -1,0 +1,222 @@
+[
+  {
+    "team": 0,
+    "slot": 0,
+    "name": "Thibaut Courtois",
+    "triangles": {
+      "body": [
+        11199,
+        4499,
+        1800
+      ],
+      "hair": [
+        1000,
+        550,
+        259
+      ],
+      "face": [
+        399,
+        220,
+        120
+      ]
+    }
+  },
+  {
+    "team": 0,
+    "slot": 1,
+    "name": "Antonio R\u00fcdiger",
+    "triangles": {
+      "body": [
+        11200,
+        4500,
+        1800
+      ],
+      "hair": [
+        1000,
+        550,
+        259
+      ],
+      "face": [
+        399,
+        220,
+        120
+      ]
+    }
+  },
+  {
+    "team": 0,
+    "slot": 2,
+    "name": "Vin\u00edcius J\u00fanior",
+    "triangles": {
+      "body": [
+        11200,
+        4500,
+        1800
+      ],
+      "hair": [
+        1000,
+        549,
+        260
+      ],
+      "face": [
+        399,
+        220,
+        120
+      ]
+    }
+  },
+  {
+    "team": 0,
+    "slot": 3,
+    "name": "Jude Bellingham",
+    "triangles": {
+      "body": [
+        11199,
+        4500,
+        1800
+      ],
+      "hair": [
+        1000,
+        549,
+        260
+      ],
+      "face": [
+        399,
+        220,
+        120
+      ]
+    }
+  },
+  {
+    "team": 0,
+    "slot": 4,
+    "name": "Kylian Mbapp\u00e9",
+    "triangles": {
+      "body": [
+        11200,
+        4500,
+        1799
+      ],
+      "hair": [
+        1000,
+        550,
+        259
+      ],
+      "face": [
+        399,
+        220,
+        120
+      ]
+    }
+  },
+  {
+    "team": 1,
+    "slot": 0,
+    "name": "Joan Garc\u00eda",
+    "triangles": {
+      "body": [
+        11200,
+        4500,
+        1800
+      ],
+      "hair": [
+        1000,
+        549,
+        260
+      ],
+      "face": [
+        399,
+        220,
+        120
+      ]
+    }
+  },
+  {
+    "team": 1,
+    "slot": 1,
+    "name": "Pau Cubars\u00ed",
+    "triangles": {
+      "body": [
+        11199,
+        4500,
+        1800
+      ],
+      "hair": [
+        999,
+        550,
+        259
+      ],
+      "face": [
+        399,
+        220,
+        120
+      ]
+    }
+  },
+  {
+    "team": 1,
+    "slot": 2,
+    "name": "Pedri",
+    "triangles": {
+      "body": [
+        11199,
+        4499,
+        1799
+      ],
+      "hair": [
+        1000,
+        549,
+        260
+      ],
+      "face": [
+        399,
+        220,
+        120
+      ]
+    }
+  },
+  {
+    "team": 1,
+    "slot": 3,
+    "name": "Lamine Yamal",
+    "triangles": {
+      "body": [
+        11200,
+        4500,
+        1800
+      ],
+      "hair": [
+        1000,
+        550,
+        259
+      ],
+      "face": [
+        399,
+        220,
+        120
+      ]
+    }
+  },
+  {
+    "team": 1,
+    "slot": 4,
+    "name": "Raphinha",
+    "triangles": {
+      "body": [
+        11200,
+        4500,
+        1800
+      ],
+      "hair": [
+        1000,
+        550,
+        260
+      ],
+      "face": [
+        399,
+        220,
+        120
+      ]
+    }
+  }
+]

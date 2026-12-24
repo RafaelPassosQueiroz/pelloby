@@ -19,14 +19,13 @@ export function drawCrest(c:CanvasRenderingContext2D,team:number,x:number,y:numb
  }c.restore();
 }
 export function crestData(team:number){const t=canvasTexture(140,160,c=>drawCrest(c,team,70,80,140));return t.image.toDataURL();}
-function drawJersey(c:CanvasRenderingContext2D,team:number,number:number,name:string,keeper:boolean){
+export function drawJersey(c:CanvasRenderingContext2D,team:number,number:number,name:string,keeper:boolean){
  c.save();c.scale(.5,.5);
  c.fillStyle=keeper?(team===0?'#83ceaa':'#32835d'):team===0?'#e7e6e1':'#1e2e6d';c.fillRect(0,0,1024,512);
  if(keeper){c.globalAlpha=.12;c.strokeStyle='#123c2c';c.lineWidth=2;for(let x=0;x<1024;x+=8){c.beginPath();c.moveTo(x,0);c.lineTo(x-60,512);c.stroke();}c.globalAlpha=1;}
  if(team===1&&!keeper){c.fillStyle='#912940';for(let i=0;i<6;i++)c.fillRect(i*171+10,0,77,512);}
  // Tecido: trama local, sem recursos de rede.
  c.globalAlpha=0.05;c.strokeStyle='#151a21';c.lineWidth=1;for(let y=0;y<512;y+=3){c.beginPath();c.moveTo(0,y);c.lineTo(1024,y);c.stroke();}c.globalAlpha=1;
- c.fillStyle=team===0&&!keeper?'#8f8262':'#d8bb6d';c.lineWidth=5;c.beginPath();c.ellipse(512,14,48,25,0,0,Math.PI);c.stroke();
  c.fillStyle=team===0?'#1c263c':'#d8bb6d';for(const s of [-1,1])for(let j=0;j<3;j++)c.fillRect(512+s*(135+j*10),13,3,80);
  drawCrest(c,team,566,119,61);
  c.fillStyle=team===0&&!keeper?'#202b42':'#e8ce83';c.textAlign='center';c.font='bold 170px Arial';c.fillText(String(number),0,311);c.fillText(String(number),1024,311);

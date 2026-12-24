@@ -1,10 +1,11 @@
 import {CONFIG as C} from '../config.ts';
+import {attackDirection} from './orientation.ts';
 import {dist,segmentDistance} from './math.ts';
 import type {Player} from './types.ts';
 
 /** Compara os cantos pelo espaço até o goleiro e pelos defensores na linha do chute. */
 export function shootingChance(p:Player,players:Player[]){
- const dir=p.team===0?1:-1,goalX=C.pitch.length/2*dir,forward=(goalX-p.x)*dir,distance=Math.hypot(goalX-p.x,p.z),half=C.pitch.goalWidth/2;
+ const dir=attackDirection(p),goalX=C.pitch.length/2*dir,forward=(goalX-p.x)*dir,distance=Math.hypot(goalX-p.x,p.z),half=C.pitch.goalWidth/2;
  const opening=forward>.1?Math.abs(Math.atan2(half-p.z,forward)-Math.atan2(-half-p.z,forward)):0;
  const corner=half-C.ball.radius-C.ai.attack.postMargin,keeper=players.find(q=>q.team!==p.team&&q.slot===0);let targetZ=0,blockers=Infinity,best=-Infinity;
  for(const z of [-corner,0,corner]){

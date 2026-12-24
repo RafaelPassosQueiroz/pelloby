@@ -1,0 +1,9 @@
+{
+  "errors": [],
+  "stats": {
+    "calls": 42,
+    "triangles": 57471,
+    "textures": 21,
+    "geometries": 45
+  }
+}

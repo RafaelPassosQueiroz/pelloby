@@ -1,6 +1,8 @@
 # CLÁSICO / FIVE
 
-Jogo de futebol tridimensional, cinco contra cinco, exclusivamente frontend. Real Madrid e Barcelona, campo de 40 × 25 m, gols de 4,5 × 2,2 m e cinco minutos de tempo de bola em jogo.
+Jogo de futebol tridimensional, cinco contra cinco, exclusivamente frontend. Real Madrid e Barcelona, campo de 40 × 25 m e gols de 4,5 × 2,2 m. São dois tempos de 2 minutos de bola em jogo, com intervalo automático de 3 segundos e troca de lado. O último lance de cada tempo continua até a bola sair; os pênaltis de desempate acontecem somente após o segundo tempo.
+
+Vini Jr. e Pedri jogam na ala esquerda; Bellingham e Lamine Yamal, na direita. As posições são relativas ao sentido de ataque e acompanham a troca de lado. `match.halfDuration` e `match.halftime`, em `src/config.ts`, ajustam o tempo de cada etapa e do intervalo. Validação específica: `npm run test:halves`.
 
 **Versão atual 3.1.2 — controles mobile:** ABXY está 10% maior e mais à direita. A coluna de técnica foi removida; proteger/marcar fica acima de B, correr abaixo de B. Arrastar de um ABXY para outro cancela o passe/chute e faz um corte; toque sem arrastar mantém a ação normal. O joystick maior controla apenas a movimentação. O contato corporal acontece durante o movimento, sem comando próprio e sem falta, mesmo por trás.
 

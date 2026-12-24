@@ -1,7 +1,14 @@
 import {CONFIG as C} from '../config.ts';
 import {dist} from './math.ts';
 import type {Ball,Player} from './types.ts';
+import {attackDirection} from './orientation.ts';
 import {profileFor} from '../ratings.ts';
+
+/** Uma condução na boca do gol exige bote, em vez da distância normal de contenção. */
+export function goalMouthThreat(defender:Pick<Player,'team'|'attackDirection'>,owner:Player|undefined,b:Ball){
+ const team=defender.team,dir=attackDirection(defender);
+ return !!owner&&owner.team!==team&&b.owner===owner.id&&b.heldBy===null&&b.y<=.7&&b.x*dir<-C.pitch.length/2+C.defending.goalMouthDepth&&Math.abs(b.z)<C.pitch.goalWidth/2+C.defending.goalMouthWidthMargin;
+}
 
 export function facingOpponent(p:Player,opponent:Player){
  const dx=opponent.x-p.x,dz=opponent.z-p.z,d=Math.hypot(dx,dz);if(d<.001)return -1;

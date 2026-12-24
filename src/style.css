@@ -20,3 +20,5 @@
 @media(max-width:650px){.training-options{grid-template-columns:1fr;margin:18px auto}.training-options .team-card{min-height:105px;padding:16px}.training-options .team-card h3{margin:4px 0}}
 .multiplayer-button{margin-top:10px;background:#203a39;color:var(--accent);border:1px solid #d9f5a34d}.multiplayer-button:hover{background:#2e4e43}.selection-mode{color:var(--accent)!important}.team-card:disabled{cursor:wait;opacity:.55}.team-card:disabled:hover{transform:none}
 @media(max-height:780px){.home-screen .hero{top:17%}.home-screen h1{margin-top:22px}.home-screen .hero-description{margin:16px 0}.home-screen .primary-button{padding:14px 24px}}
+
+.match-period{font-size:10px;font-weight:700;letter-spacing:.05em;white-space:nowrap;color:#d5edaa;padding:0 5px;}

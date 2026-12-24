@@ -27,6 +27,15 @@ function savedShot(team:TeamId=0){
  assert.equal(m.ball.heldBy,s.keeper.id,'Chute precisa chegar às mãos do goleiro.');return {...s,shooter};
 }
 
+for(const team of [0,1] as const)test(`time ${team}: rebote forte retém 30% da velocidade de impacto, não da velocidade de lançamento`,()=>{
+ const {m,keeper,dir}=scene(team),shooter=m.players[(1-team)*5+4];Object.assign(shooter,{x:-12*dir,z:0,angle:-dir*Math.PI/2});
+ Object.assign(m.ball,{x:shooter.x-dir*.5,z:0,y:C.ball.radius,owner:shooter.id,lastTouch:shooter.id});m.perform(shooter,'shot',1,{x:-dir,z:0});
+ Object.assign(m.ball,{vx:-dir*25,vy:-4,vz:3});const incoming=Math.hypot(m.ball.vx,m.ball.vy,m.ball.vz);
+ const contact=m as unknown as {catchShot(k:typeof keeper,p:{x:number;y:number;z:number}):void};contact.catchShot(keeper,{x:keeper.x,y:.9,z:.1});
+ assert.ok(Math.abs(Math.hypot(m.ball.vx,m.ball.vy,m.ball.vz)-incoming*.30)<1e-9);
+ assert.ok(m.ball.vx*dir>0);assert.equal(m.ball.heldBy,null);assert.equal(m.ball.owner,null);assert.equal(m.report.saves[team],1);
+});
+
 for(const team of [0,1] as const){
  test(`time ${team}: recuo apontado chega aos pés, transfere controle e permite condução/corrida`,()=>{
   const {m,keeper,dir}=scene(team),passer=m.players[team*5+1];Object.assign(passer,{x:-10*dir,z:0,angle:-dir*Math.PI/2});
