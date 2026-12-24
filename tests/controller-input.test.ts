@@ -105,7 +105,7 @@ test('perda do canal neutraliza tudo e aceita a sequência reiniciada do novo ce
 
 test('pacotes antigos ou inválidos não alteram movimento nem disparam ações',()=>{
  const input=new RemoteInput();input.accept(frame(20,0,.3,0),true,true,0);
- for(const packet of [frame(20,BUTTON.b,1,0),frame(19,BUTTON.a,1,0),frame(21,64,1,0),frame(21,0,NaN,0)])input.accept(packet,true,true,1000);
+ for(const packet of [frame(20,BUTTON.b,1,0),frame(19,BUTTON.a,1,0),frame(21,256,1,0),frame(21,0,NaN,0)])input.accept(packet,true,true,1000);
  assert.equal(input.x,.3);assert.equal(input.charge,null);assert.equal(input.pending,null);
  input.accept(frame(21,0,-.4,0),true,true,1100);assert.equal(input.x,-.4);
 });

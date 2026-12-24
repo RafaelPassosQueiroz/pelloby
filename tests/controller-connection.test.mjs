@@ -59,36 +59,47 @@ test('ponte local do controle: arquivos, pareamento, comandos e recuperação',a
   host=await open(hostUrl);phone=await open(phoneUrl);
   assert.ok((await phone.next(message=>message.type==='paired')).hostConnected);await host.next(message=>message.type==='controller-status'&&message.connected);
   const state={screen:'play',paused:false,attacking:true,phase:'live',player:'Mbappé',club:'RMA',homeScore:1,awayScore:0,remaining:270,maxChargeMs:850};host.send({type:'game-state',state});
-  assert.deepEqual((await phone.next(message=>message.type==='game-state')).state,state);
+  assert.deepEqual((await phone.next(message=>message.type==='game-state')).state,{...state,seat:0,connectedPlayers:1});
  });
 
  await t.test('sincroniza troca defensiva e restrição de saída de bola sem perder o contexto',async()=>{
   for(const state of [
    {screen:'play',paused:false,attacking:false,phase:'live',player:'BELLINGHAM',club:'RMA',homeScore:1,awayScore:0,remaining:270,maxChargeMs:850,canSwitch:true,restartKind:''},
    {screen:'play',paused:false,attacking:true,phase:'restart',player:'MBAPPÉ',club:'RMA',homeScore:1,awayScore:0,remaining:270,maxChargeMs:850,canSwitch:false,restartKind:'SAÍDA DE BOLA'},
-   {screen:'play',paused:false,attacking:true,phase:'live',player:'COURTOIS',club:'RMA',homeScore:1,awayScore:0,remaining:250,maxChargeMs:850,canSwitch:false,restartKind:'',keeperHands:true,keeperSeconds:4.25}
-  ]){host.send({type:'game-state',state});assert.deepEqual((await phone.next(message=>message.type==='game-state')).state,state);}
+   {screen:'play',paused:false,attacking:true,phase:'live',player:'COURTOIS',club:'RMA',homeScore:1,awayScore:0,remaining:250,maxChargeMs:850,canSwitch:false,restartKind:'',keeperHands:true,keeperSeconds:4.25,controlledId:0,hasPossession:true,duelAllowed:false},
+   {screen:'play',paused:false,attacking:true,phase:'live',player:'VINI JR.',club:'RMA',homeScore:1,awayScore:0,remaining:250,maxChargeMs:850,controlledId:2,hasPossession:true,duelAllowed:true}
+  ]){host.send({type:'game-state',state});assert.deepEqual((await phone.next(message=>message.type==='game-state')).state,{...state,seat:0,connectedPlayers:1});}
+ });
+
+ await t.test('sincroniza os modos solo e dupla no menu do celular',async()=>{
+  for(const playerCount of [1,2]){const state={screen:'select',playerCount,twoPlayer:playerCount===2,paused:false,attacking:false,phase:'',player:'',club:'RMA',homeScore:0,awayScore:0,remaining:300,maxChargeMs:850};host.send({type:'game-state',state});assert.deepEqual((await phone.next(message=>message.type==='game-state')).state,{...state,seat:0,connectedPlayers:1});}
  });
 
  await t.test('encaminha joystick, corrida e carga, ignorando mensagens inválidas ou repetidas',async()=>{
-  const pressed={type:'input',seq:0,x:.6,z:-.8,buttons:17};phone.send(pressed);assert.deepEqual(await host.next(message=>message.type==='input'),pressed);
-  const released={type:'input',seq:1,x:.6,z:-.8,buttons:16,released:{button:1,duration:240}};phone.send(released);assert.deepEqual(await host.next(message=>message.type==='input'),released);
+  const pressed={type:'input',seq:0,x:.6,z:-.8,buttons:17};phone.send(pressed);assert.deepEqual(await host.next(message=>message.type==='input'),{...pressed,seat:0});
+  const released={type:'input',seq:1,x:.6,z:-.8,buttons:16,released:{button:1,duration:240}};phone.send(released);assert.deepEqual(await host.next(message=>message.type==='input'),{...released,seat:0});
   for(const value of [null,1,[],{type:'input',seq:2,x:9,z:0,buttons:0},pressed])phone.send(value);
-  const valid={type:'input',seq:2,x:0,z:0,buttons:0};phone.send(valid);assert.deepEqual(await host.next(message=>message.type==='input'),valid);
+  const valid={type:'input',seq:2,x:0,z:0,buttons:0};phone.send(valid);assert.deepEqual(await host.next(message=>message.type==='input'),{...valid,seat:0});
   assert.equal(host.messages.filter(message=>message.type==='input').length,0);
  });
 
  await t.test('encaminha somente comandos de menu conhecidos',async()=>{
-  phone.send({type:'command',command:'executar'});phone.send({type:'command',command:'pause'});assert.deepEqual(await host.next(message=>message.type==='command'),{type:'command',command:'pause'});
-  phone.send({type:'command',command:'resume'});assert.deepEqual(await host.next(message=>message.type==='command'),{type:'command',command:'resume'});
-  phone.send({type:'command',command:'skip-replay'});assert.deepEqual(await host.next(message=>message.type==='command'),{type:'command',command:'skip-replay'});
+  phone.send({type:'command',command:'executar'});
+  for(const command of ['pause','resume','skip-replay','single-player','two-player']){phone.send({type:'command',command});assert.deepEqual(await host.next(message=>message.type==='command'),{type:'command',command,seat:0});}
  });
 
  await t.test('cancelamento e suspensão avisam o PC sem soltar uma ação carregada',async()=>{
   phone.send({type:'input',seq:3,x:0,z:0,buttons:0,cancelled:true});assert.ok((await host.next(message=>message.type==='input')).cancelled);
-  phone.send({type:'input',seq:4,x:.6,z:.8,buttons:16,cancelledButtons:1});assert.deepEqual(await host.next(message=>message.type==='input'),{type:'input',seq:4,x:.6,z:.8,buttons:16,cancelledButtons:1});
+  phone.send({type:'input',seq:4,x:.6,z:.8,buttons:16,cancelledButtons:1});assert.deepEqual(await host.next(message=>message.type==='input'),{type:'input',seq:4,x:.6,z:.8,buttons:16,cancelledButtons:1,seat:0});
   phone.send({type:'suspend'});assert.equal((await host.next(message=>message.type==='controller-status'&&!message.connected&&message.reason==='suspend')).connected,false);
   phone.send({type:'input',seq:5,x:0,z:0,buttons:0});await host.next(message=>message.type==='controller-status'&&message.connected);await host.next(message=>message.type==='input');
+ });
+
+ await t.test('transporta gesto identificado e dois botões de x1 sem perder corrida ou cancelamento',async()=>{
+  const skill={type:'input',seq:6,x:.6,z:.8,buttons:208,skill:'cutLeft',skillOwner:2};phone.send(skill);assert.deepEqual(await host.next(message=>message.type==='input'),{...skill,seat:0});
+  const cancelled={type:'input',seq:7,x:.6,z:.8,buttons:16,cancelledButtons:192};phone.send(cancelled);assert.deepEqual(await host.next(message=>message.type==='input'),{...cancelled,seat:0});
+  phone.send({type:'input',seq:8,x:0,z:0,buttons:256});phone.send({type:'input',seq:8,x:0,z:0,buttons:0,skill:'invalido',skillOwner:99});assert.deepEqual(await host.next(message=>message.type==='input'),{type:'input',seq:8,x:0,z:0,buttons:0,seat:0});
+  for(const [index,kind] of ['stepoverRight','touch'].entries()){const input={type:'input',seq:9+index,x:0,z:0,buttons:64,skill:kind,skillOwner:2};phone.send(input);assert.deepEqual(await host.next(message=>message.type==='input'),{...input,seat:0});}
  });
 
  await t.test('silêncio do celular gera aviso de perda do canal',async()=>{

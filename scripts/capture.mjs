@@ -5,7 +5,7 @@ const browser=await chromium.launch({channel:'msedge',headless:true});
 const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
 await page.goto('http://127.0.0.1:5173');await page.waitForSelector('.start-button');await page.waitForTimeout(1800);await page.screenshot({path:'artifacts/01-inicio.png'});
-await page.getByRole('button',{name:'Começar'}).click();await page.screenshot({path:'artifacts/02-times.png'});
+await page.locator('.start-button').click();await page.screenshot({path:'artifacts/02-times.png'});
 await page.locator('[data-team="0"]').click();await page.waitForTimeout(2400);await page.screenshot({path:'artifacts/03-partida.png'});
 console.log(JSON.stringify({errors,state:await page.evaluate(()=>({phase:window.__classico.match.phase,ball:window.__classico.match.ball,draws:window.__classico.renderer.renderer.info.render}))},null,2));
 await browser.close();

@@ -10,6 +10,7 @@ import {integrateBall} from '../src/game/physics.ts';
 import {Input} from '../src/input.ts';
 import {BUTTON} from '../src/controller/protocol.ts';
 import {keeperHoldPose} from '../src/render/keeper-poses.ts';
+import {profileFor} from '../src/ratings.ts';
 
 function scene(team:TeamId=0){
  const m=new Match(team),dir=team===0?1:-1;m.phase='live';m.restart=null;
@@ -34,7 +35,7 @@ for(const team of [0,1] as const){
   for(let i=0;i<300&&m.ball.owner!==keeper.id;i++)m.step(C.match.step);
   assert.equal(m.ball.owner,keeper.id);assert.equal(m.selected,keeper.id);assert.equal(m.ball.heldBy,null);assert.equal(m.keeperHoldRemaining,0);assert.equal(m.report.saves[team],0);assert.equal(m.report.completedPasses[team],1);
   const start=keeper.x;for(let i=0;i<100;i++)m.step(C.match.step,{x:dir,z:0,sprint:true});
-  assert.equal(m.ball.owner,keeper.id);assert.equal(m.selected,keeper.id);assert.ok((keeper.x-start)*dir>2);assert.ok(Math.hypot(keeper.vx,keeper.vz)>C.ai.keeperSpeed);assert.ok(keeper.stamina<1);
+  assert.equal(m.ball.owner,keeper.id);assert.equal(m.selected,keeper.id);assert.ok((keeper.x-start)*dir>2);assert.ok(Math.hypot(keeper.vx,keeper.vz)>profileFor(keeper).physical.walk);assert.ok(keeper.stamina<1);
  });
 
  test(`time ${team}: chute defendido fica nas mãos, com cinco segundos e sem queda pela gravidade`,()=>{

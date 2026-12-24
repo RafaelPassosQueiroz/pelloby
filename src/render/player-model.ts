@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {CONFIG as C,TEAMS} from '../config.ts';
-import {ATHLETE_LOOKS} from './visual-config.ts';
+import {ATHLETE_LOOKS,VISUAL as V} from './visual-config.ts';
 import {buildHuman,humanData as data,smooth} from './human-geometry.ts';
 import {jerseyTexture} from './textures.ts';
 import {AthleteAnimator,type VisualPlayer} from './athlete-animator.ts';
@@ -8,6 +8,7 @@ import {lightweightGeometry} from './lightweight-geometry.ts';
 
 export class PlayerModel {
  root=new T.Group();body:T.SkinnedMesh;bones:T.Bone[]=[];rig:Record<string,T.Bone>={};joints:Record<string,T.Vector3>={};animator:AthleteAnimator;
+ private lodGeometry:T.BufferGeometry[]=[];private lodLevel=-1;
  constructor(team:number,slot:number){
   const athlete=TEAMS[team].players[slot],look=ATHLETE_LOOKS[team][slot],keeper=slot===0;
   for(const [name,p] of Object.entries(data.joints)){const width=athlete.build*(1+(look.shoulders-1)*smooth(.96,1.28,p[1])),weight=1-smooth(1.53,1.59,p[1]);this.joints[name]=new T.Vector3(p[0]*T.MathUtils.lerp(1,width,weight),p[1],p[2]);}
@@ -19,15 +20,16 @@ export class PlayerModel {
   for(const s of ['r','l']){make(s+'-arm','chest',s+'-shoulder');make(s+'-forearm',s+'-arm',s+'-elbow');make(s+'-hand',s+'-forearm',s+'-hand');make(s+'-thigh','pelvis',s+'-upper-leg');make(s+'-shin',s+'-thigh',s+'-knee');make(s+'-foot',s+'-shin',s+'-ankle');}
   const original=buildHuman(look,Object.fromEntries(this.bones.map((b,i)=>[b.name,i])),this.joints,athlete.build);
   this.createHead(team,slot,original.getAttribute('position'));
-  const geometry=lightweightGeometry(original,C.render.meshCell,C.render.headMeshCell);original.dispose();
+  original.computeBoundingSphere();
+  this.lodGeometry=[original,lightweightGeometry(original,V.lod.midBodyCell,V.lod.midHeadCell),lightweightGeometry(original,V.lod.lowBodyCell,V.lod.lowHeadCell)];
   const materials=[
-   new T.MeshLambertMaterial({color:athlete.skin,vertexColors:true}),
-   new T.MeshLambertMaterial({map:jerseyTexture(team,athlete.number,athlete.short,keeper)}),
-   new T.MeshLambertMaterial({color:keeper?TEAMS[team].keeper:team===0?'#dededc':'#142652'}),
-   new T.MeshLambertMaterial({color:team===0?'#e2e1d8':'#1b315e'}),
-   new T.MeshLambertMaterial({color:look.boot})
+   new T.MeshStandardMaterial({color:athlete.skin,vertexColors:true,roughness:.9}),
+   new T.MeshStandardMaterial({map:jerseyTexture(team,slot),roughness:.82}),
+   new T.MeshStandardMaterial({color:keeper?TEAMS[team].keeper:team===0?'#dededc':'#142652',roughness:.84}),
+   new T.MeshStandardMaterial({color:team===0?'#e2e1d8':'#1b315e',roughness:.8}),
+   new T.MeshStandardMaterial({color:look.boot,roughness:.55})
   ];
-  this.body=new T.SkinnedMesh(geometry,materials);this.body.add(this.rig.pelvis);this.body.bind(new T.Skeleton(this.bones));this.body.boundingSphere=geometry.boundingSphere!.clone();this.body.frustumCulled=true;this.root.add(this.body);
+  this.body=new T.SkinnedMesh(this.lodGeometry[0],materials);this.body.add(this.rig.pelvis);this.body.bind(new T.Skeleton(this.bones));this.body.boundingSphere=this.lodGeometry[0].boundingSphere!.clone();this.body.frustumCulled=true;this.body.castShadow=false;this.root.add(this.body);
   this.root.scale.setScalar(athlete.height/1.8);
   if(keeper)this.gloves(team);this.animator=new AthleteAnimator(this.rig,this.joints,keeper);
  }
@@ -47,11 +49,19 @@ export class PlayerModel {
    }hi.push(i);}
   }
   const hg=new T.BufferGeometry();hg.setAttribute('position',new T.Float32BufferAttribute(hp,3));hg.setAttribute('color',new T.Float32BufferAttribute(hc,3));hg.setIndex(hi);hg.computeVertexNormals();
-  this.rig.head.add(new T.Mesh(hg,new T.MeshLambertMaterial({vertexColors:true})));
+  const hair=new T.Mesh(hg,new T.MeshStandardMaterial({vertexColors:true,roughness:.88}));hair.castShadow=false;this.rig.head.add(hair);
  }
  private gloves(team:number){
-  const geometry=new T.SphereGeometry(.052,8,6),material=new T.MeshLambertMaterial({color:team===0?'#e3d5b4':'#d7e8da'});
+  const geometry=new T.SphereGeometry(.052,8,6),material=new T.MeshStandardMaterial({color:team===0?'#e3d5b4':'#d7e8da',roughness:.73});
   for(const side of ['r','l']){const glove=new T.Mesh(geometry,material);glove.scale.set(.68,1.22,.45);glove.position.set(0,-.025,.015);this.rig[side+'-hand'].add(glove);}
  }
- update(p:VisualPlayer,dt:number){this.animator.update(p,dt,this.root);}
+ update(p:VisualPlayer,dt:number,projectedHeight=80){
+  this.animator.update(p,dt,this.root);
+  let wanted=this.lodLevel;
+  if(wanted<0)wanted=projectedHeight>=V.lod.highEnterPixels?0:projectedHeight>=V.lod.lowExitPixels?1:2;
+  else if(wanted===0&&projectedHeight<V.lod.highExitPixels)wanted=projectedHeight<V.lod.lowEnterPixels?2:1;
+  else if(wanted===1){if(projectedHeight>V.lod.highEnterPixels)wanted=0;else if(projectedHeight<V.lod.lowEnterPixels)wanted=2;}
+  else if(wanted===2&&projectedHeight>V.lod.lowExitPixels)wanted=projectedHeight>V.lod.highEnterPixels?0:1;
+  if(wanted!==this.lodLevel){this.lodLevel=wanted;this.body.geometry=this.lodGeometry[wanted];}
+ }
 }
