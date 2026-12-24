@@ -4,6 +4,7 @@ import {Match} from './game/match.ts';
 import {Input} from './input.ts';
 import {StadiumAudio} from './audio.ts';
 import {GameRenderer} from './render/renderer.ts';
+import {preloadAthletes} from './render/athlete-assets.ts';
 import {Interface} from './ui.ts';
 import type {PhoneHost} from './controller/host.ts';
 import type {ControllerCommand,GameState,RemoteFrame} from './controller/protocol.ts';
@@ -13,7 +14,7 @@ inputs[1].keyboardEnabled=false;
 let renderer:GameRenderer,match:Match|null=null,screen:'home'|'select'|'play'|'end'='home',last=performance.now(),accumulator=0,hudElapsed=1,lastTeam:TeamId=0,connected=[false,false];
 let phoneHost:PhoneHost|null=null;
 let playerCount:1|2=1;
-try{renderer=new GameRenderer(app);ui.home();}catch(error){console.error(error);ui.error('Este jogo precisa de WebGL 2 com aceleração gráfica. Abra em um navegador atualizado. '+String(error));throw error;}
+try{app.insertAdjacentHTML('beforeend','<div id="asset-loading" role="status">Preparando jogadores…</div>');await preloadAthletes();document.getElementById('asset-loading')?.remove();renderer=new GameRenderer(app);ui.home();}catch(error){document.getElementById('asset-loading')?.remove();console.error(error);ui.error('Não foi possível carregar os jogadores ou iniciar o WebGL. Atualize a página. '+String(error));throw error;}
 function teamForSeat(seat:number):TeamId{return (seat===0?match?.human??lastTeam:((1-(match?.human??lastTeam)) as TeamId));}
 function inputForSeat(seat:number){return inputs[seat];}
 function configureInput(input:Input,seat:number){
@@ -34,7 +35,7 @@ function beginTraining(mode:'shoot'|'keep'|'alternate'){playerCount=1;match=new 
 ui.onStart=(players:1|2=1)=>{playerCount=players;void audio.start();screen='select';ui.selection(playerCount,connected.every(Boolean));};ui.onTraining=()=>ui.training();ui.onTrainingMode=mode=>{void audio.start();beginTraining(mode);};ui.onTeam=begin;ui.onPause=pause;ui.onResume=()=>{if(match?.paused&&(!match.twoPlayer||connected.every(Boolean)))pause();};ui.onExit=home;ui.onAgain=()=>begin(lastTeam);inputs.forEach(input=>{input.onPause=pause;input.onSkipReplay=skipReplay;});
 function gameState(seat:0|1):GameState{
  const team=teamForSeat(seat),p=match?.controlledFor(team),data=p?TEAMS[p.team].players[p.slot]:null,attacking=!!match&&(match.attackingFor(team)||match.restart?.team===team||match.penaltyRoleFor(team)==='shooter');
- return {screen,playerCount,paused:!!match?.paused,attacking,phase:match?.phase??'',player:data?.short??'',club:TEAMS[team].short,homeScore:match?.score[0]??0,awayScore:match?.score[1]??0,remaining:match?.remaining??300,maxChargeMs:C.action.maxCharge*1000,canSwitch:match?.canSwitchFor(team)??false,restartKind:match?.restart?.kind??'',penaltyRole:match?.penaltyRoleFor(team)??undefined,keeperHands:!!match&&match.keeperHolding?.team===team,keeperSeconds:match?.keeperHoldRemaining??0,controlledId:p?.id??-1,hasPossession:!!match&&match.ball.owner===p?.id,duelAllowed:!!match&&match.phase==='live'&&!match.paused&&match.ball.heldBy===null,twoPlayer:match?.twoPlayer??playerCount===2,connectedPlayers:connected.filter(Boolean).length,canResume:!match?.twoPlayer||connected.every(Boolean)};
+ return {screen,playerCount,paused:!!match?.paused,attacking,phase:match?.phase??'',player:data?.short??'',club:TEAMS[team].short,homeScore:match?.score[0]??0,awayScore:match?.score[1]??0,remaining:match?.remaining??C.match.halfDuration,half:match?.half??1,maxChargeMs:C.action.maxCharge*1000,canSwitch:match?.canSwitchFor(team)??false,restartKind:match?.restart?.kind??'',penaltyRole:match?.penaltyRoleFor(team)??undefined,keeperHands:!!match&&match.keeperHolding?.team===team,keeperSeconds:match?.keeperHoldRemaining??0,controlledId:p?.id??-1,hasPossession:!!match&&match.ball.owner===p?.id,duelAllowed:!!match&&match.phase==='live'&&!match.paused&&match.ball.heldBy===null,twoPlayer:match?.twoPlayer??playerCount===2,connectedPlayers:connected.filter(Boolean).length,canResume:!match?.twoPlayer||connected.every(Boolean)};
 }
 void import('./controller/host.ts').then(({PhoneHost})=>{
  phoneHost=new PhoneHost({getState:(seat)=>gameState(seat),onInput:(frame:RemoteFrame)=>{const seat=frame.seat===1?1:0;if(seat===0||match?.twoPlayer)inputs[seat].acceptRemote(frame);},onStatus:players=>{connected=[!!players[0],!!players[1]];if(match?.twoPlayer&&match.paused)ui.setResumeAvailable(connected.every(Boolean));if(screen==='select')ui.setSelectionReady(playerCount,connected.every(Boolean));},onDisconnect:disconnectSeat,onEnableAudio:()=>{void audio.start();},onCommand:(command:ControllerCommand,seat:0|1)=>{

@@ -1,0 +1,27 @@
+{
+  "errors": [
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "WebSocket connection to 'ws://127.0.0.1:4176/control-socket?role=host&key=b309dcbac433fa91b6bf21b3f033682e57d8376a01c19bf1' failed: Error during WebSocket handshake: Unexpected response code: 409",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "WebSocket connection to 'ws://127.0.0.1:4176/control-socket?role=host&key=b309dcbac433fa91b6bf21b3f033682e57d8376a01c19bf1' failed: Error during WebSocket handshake: Unexpected response code: 409",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "WebSocket connection to 'ws://127.0.0.1:4176/control-socket?role=host&key=b309dcbac433fa91b6bf21b3f033682e57d8376a01c19bf1' failed: Error during WebSocket handshake: Unexpected response code: 409",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "WebSocket connection to 'ws://127.0.0.1:4176/control-socket?role=host&key=b309dcbac433fa91b6bf21b3f033682e57d8376a01c19bf1' failed: Error during WebSocket handshake: Unexpected response code: 409",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "WebSocket connection to 'ws://127.0.0.1:4176/control-socket?role=host&key=b309dcbac433fa91b6bf21b3f033682e57d8376a01c19bf1' failed: Error during WebSocket handshake: Unexpected response code: 409",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "WebSocket connection to 'ws://127.0.0.1:4176/control-socket?role=host&key=b309dcbac433fa91b6bf21b3f033682e57d8376a01c19bf1' failed: Error during WebSocket handshake: Unexpected response code: 409",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "WebSocket connection to 'ws://127.0.0.1:4176/control-socket?role=host&key=b309dcbac433fa91b6bf21b3f033682e57d8376a01c19bf1' failed: Error during WebSocket handshake: Unexpected response code: 409"
+  ],
+  "stats": {
+    "fps": 120.02209611811378,
+    "meanMs": 8.331799163179918,
+    "p95Ms": 8.5,
+    "calls": 40,
+    "triangles": 56971,
+    "textures": 22,
+    "geometries": 45
+  }
+}

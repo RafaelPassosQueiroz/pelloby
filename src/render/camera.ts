@@ -23,8 +23,7 @@ export class BroadcastCamera {
   else{const x=clamp(ball.x*V.camera.follow+this.velocity.x*V.camera.lookAhead,-15.8,15.8),z=clamp(ball.z*.61+this.velocity.y*.09,-6.7,7.1),speed=this.velocity.length();this.target.set(x,.65+Math.min(ball.y*.09,.3),z);this.position.set(x,this.target.y+(V.camera.height+speed*V.camera.zoomOutAtSpeed-this.target.y)*V.camera.distanceScale,z+V.camera.distance*V.camera.distanceScale);}
   const amount=1-Math.exp(-dt*(mode==='menu'?.85:V.camera.smoothing));this.camera.position.lerp(this.position,amount);this.look.lerp(this.target,amount);this.camera.lookAt(this.look);
  }
- updatePenalty(shooter:{x:number;z:number},keeper:{x:number;z:number},team:number,role:'shooter'|'keeper'|null,aimZ:number,aimY:number,dt:number){
-  const dir=team===0?1:-1;
+ updatePenalty(shooter:{x:number;z:number},keeper:{x:number;z:number},team:number,role:'shooter'|'keeper'|null,aimZ:number,aimY:number,dt:number,dir=team===0?1:-1){
   // Keep the same behind-the-kicker view for both roles so the human keeper
   // can read the whole goal and track the incoming ball.
   this.position.set(shooter.x-dir*5.7,3.35,shooter.z-aimZ*.08);

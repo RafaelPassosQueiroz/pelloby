@@ -146,5 +146,6 @@ for(const action of ['pass','cross','through'] as const)test(`${action}: toque a
  m.perform(receiver,action,0,{x:0,z:0},true);assert.equal(m.passes[0],1);
  for(let i=0;i<150;i++)m.step(C.match.step);
  assert.equal(m.ball.owner,receiver.id);assert.equal(m.passes[0],1);
+ if(action==='through')Object.assign(m.players[3],{x:receiver.x+3,z:receiver.z+1});
  m.perform(receiver,action,0,{x:0,z:0},true);assert.equal(m.passes[0],2);
 });

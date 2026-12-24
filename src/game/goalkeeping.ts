@@ -2,11 +2,22 @@ import {CONFIG as C,type TeamId} from '../config.ts';
 import {clamp,dist,norm} from './math.ts';
 import {integrateBall} from './physics.ts';
 import type {Ball,InputFrame,Player} from './types.ts';
+import {attackDirection} from './orientation.ts';
 import {profileFor,type KeeperRatings} from '../ratings.ts';
 
 interface Point {x:number;y:number;z:number;}
-export interface ShotFlight {player:number;team:TeamId;distance:number;speed:number;mandatory:boolean;boost:number;plane:number;plan:Point|null;onTargetCounted:boolean;age:number;penalty?:boolean;}
+export interface ShotFlight {player:number;team:TeamId;distance:number;speed:number;mandatory:boolean;boost:number;plane:number;plan:Point|null;onTargetCounted:boolean;age:number;penalty?:boolean;keeperOffsetZ?:number;attackDirection?:number;}
 const side=(team:TeamId)=>team===0?1:-1;
+/** Sinal no eixo lateral local do corpo, independente do lado do campo. */
+export function keeperSaveSide(keeper:Pick<Player,'angle'>,dx:number,dz:number){
+ const lateral=Math.cos(keeper.angle)*dx-Math.sin(keeper.angle)*dz;
+ return Math.abs(lateral)<.08?0:Math.sign(lateral);
+}
+/** Retain a fraction of the speed at impact, preserving the outgoing direction. */
+export function dampKeeperRebound(ball:Ball,impactSpeed:number){
+ const outgoing=Math.hypot(ball.vx,ball.vy,ball.vz),scale=outgoing>0?impactSpeed*C.goalkeeping.reboundRetain/outgoing:0;
+ ball.vx*=scale;ball.vy*=scale;ball.vz*=scale;
+}
 
 function predictAtPlane(ball:Ball,x:number,direction:number):Point|null{
  const b={...ball};for(let i=0;i<720;i++){
@@ -18,7 +29,7 @@ function predictAtPlane(ball:Ball,x:number,direction:number):Point|null{
 
 /** Ajuda apenas o goleiro adversário nos chutes longos do time escolhido pelo usuário. */
 export function prepareShot(shooter:Player,b:Ball,keeper:Player,human:TeamId):ShotFlight{
- const direction=side(shooter.team),goalX=C.pitch.length/2*direction,distance=Math.hypot(goalX-shooter.x,shooter.z);
+ const direction=attackDirection(shooter),goalX=C.pitch.length/2*direction,distance=Math.hypot(goalX-shooter.x,shooter.z);
  const insideArea=shooter.x*direction>C.pitch.length/2-C.pitch.areaDepth&&Math.abs(shooter.z)<C.pitch.areaWidth/2;
  const mandatory=shooter.team===human&&shooter.x*direction<=0;
  const boost=shooter.team===human&&!insideArea?mandatory?1:clamp((distance-C.goalkeeping.longShotDistance)/(C.goalkeeping.fullAssistDistance-C.goalkeeping.longShotDistance),0,1):0;
@@ -30,7 +41,7 @@ export function prepareShot(shooter:Player,b:Ball,keeper:Player,human:TeamId):Sh
   b.vx=u.x*speed;b.vz=u.z*speed;b.vy=(C.goalkeeping.catchHeight-b.y+.5*C.ball.gravity*time*time)/time+C.ball.gravity*C.match.step*.5;b.spin=0;
  }
  const plan=predictAtPlane(b,plane,direction);
- return {player:shooter.id,team:shooter.team,distance,speed:Math.hypot(b.vx,b.vz),mandatory,boost,plane,plan,onTargetCounted:false,age:0};
+ return {player:shooter.id,team:shooter.team,attackDirection:direction,distance,speed:Math.hypot(b.vx,b.vz),mandatory,boost,plane,plan,keeperOffsetZ:(plan?.z??b.z)-keeper.z,onTargetCounted:false,age:0};
 }
 
 export function assistedKeeperIntent(shot:ShotFlight|null,keeper:Player,b:Ball):InputFrame|undefined{
@@ -44,7 +55,7 @@ export function assistedKeeperIntent(shot:ShotFlight|null,keeper:Player,b:Ball):
 /** Contato varrido: a bola para no ponto da defesa, antes de cruzar a linha. */
 export function keeperCatchPoint(shot:ShotFlight|null,keeper:Player,before:Ball,b:Ball,diving?:{reach:number;height:number}):Point|null{
  if(!shot||keeper.team===shot.team||b.owner!==null)return null;
- const direction=side(shot.team);if(b.vx*direction<=0)return null;
+ const direction=shot.attackDirection??side(shot.team);if(b.vx*direction<=0)return null;
  if(shot.mandatory&&(before.x-shot.plane)*direction<=0&&(b.x-shot.plane)*direction>=0){
   const t=clamp((shot.plane-before.x)/(b.x-before.x||1),0,1);return {x:shot.plane,y:before.y+(b.y-before.y)*t,z:before.z+(b.z-before.z)*t};
  }

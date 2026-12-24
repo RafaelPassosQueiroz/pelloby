@@ -1,0 +1,17 @@
+{
+  "errors": [],
+  "results": [
+    {
+      "team": 0,
+      "owner": 2,
+      "selected": 2,
+      "completed": 1
+    },
+    {
+      "team": 1,
+      "owner": 7,
+      "selected": 7,
+      "completed": 1
+    }
+  ]
+}

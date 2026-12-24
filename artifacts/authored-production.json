@@ -1,0 +1,66 @@
+{
+  "url": "http://127.0.0.1:4179/?perf=1",
+  "loadMs": 2672,
+  "errors": [],
+  "external": [],
+  "stats": {
+    "phase": "live",
+    "fps": 120.03477330480139,
+    "meanMs": 8.33091922005571,
+    "p95": 8.5,
+    "calls": 40,
+    "triangles": 48965,
+    "textures": 22,
+    "geometries": 49,
+    "invalid": 0,
+    "weightError": 4.1676685214042664e-8,
+    "lods": [
+      {
+        "level": 1,
+        "triangles": 4499
+      },
+      {
+        "level": 1,
+        "triangles": 4500
+      },
+      {
+        "level": 1,
+        "triangles": 4500
+      },
+      {
+        "level": 1,
+        "triangles": 4500
+      },
+      {
+        "level": 1,
+        "triangles": 4500
+      },
+      {
+        "level": 1,
+        "triangles": 4500
+      },
+      {
+        "level": 1,
+        "triangles": 4500
+      },
+      {
+        "level": 1,
+        "triangles": 4499
+      },
+      {
+        "level": 1,
+        "triangles": 4500
+      },
+      {
+        "level": 1,
+        "triangles": 4500
+      }
+    ],
+    "rendererSize": [
+      1214,
+      759
+    ]
+  },
+  "moved": 2.3039724107100596,
+  "paused": true
+}

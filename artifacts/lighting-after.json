@@ -1,0 +1,12 @@
+{
+  "errors": [],
+  "stats": {
+    "fps": 120.04018081366148,
+    "meanMs": 8.330543933054393,
+    "p95Ms": 8.5,
+    "calls": 40,
+    "triangles": 56971,
+    "textures": 22,
+    "geometries": 45
+  }
+}

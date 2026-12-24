@@ -17,11 +17,11 @@ function scene(team:TeamId=0){
  Object.assign(m.ball,{x:p.x+dir*.5,z:0,owner:p.id,lastTouch:p.id,heldBy:null});return {m,p,dir};
 }
 
-test('Y freia só um pouco perto da recepção, não altera direção e não acelera bolas lentas',()=>{
+test('Y freia progressivamente perto do recebedor, mantém a direção e não acelera bolas lentas',()=>{
  const {m}=scene();Object.assign(m.players[2],{x:10,z:1});Object.assign(m.ball,{owner:null,x:8,z:0,vx:18,vz:6,vy:0,receiver:2,delivery:'through',targetX:10,targetZ:1});
  const speed=Math.hypot(m.ball.vx,m.ball.vz),ratio=m.ball.vx/m.ball.vz;brakeThroughBall(m.ball,m.players,C.match.step);
- assert.ok(Math.hypot(m.ball.vx,m.ball.vz)<speed);assert.ok(speed-Math.hypot(m.ball.vx,m.ball.vz)<.15);assert.ok(Math.abs(m.ball.vx/m.ball.vz-ratio)<1e-9);
- m.ball.vx=5;m.ball.vz=0;brakeThroughBall(m.ball,m.players,.1);assert.equal(m.ball.vx,5);
+ assert.ok(Math.hypot(m.ball.vx,m.ball.vz)<speed);assert.ok(speed-Math.hypot(m.ball.vx,m.ball.vz)<=C.passing.throughBrakeAcceleration*C.match.step+1e-8);assert.ok(Math.abs(m.ball.vx/m.ball.vz-ratio)<1e-9);
+ m.ball.vx=2;m.ball.vz=0;brakeThroughBall(m.ball,m.players,.1);assert.equal(m.ball.vx,2);
 });
 
 test('Y passa do ponto de recepção sem frenagem extra, parada ou retorno para o recebedor',()=>{
@@ -80,7 +80,7 @@ for(const team of [0,1] as const){
  });
 
  test(`time ${team}: ala oposto entra na área e acelera apoio, mantendo fixo em cobertura`,()=>{
-  const {m,dir}=scene(team),plan=new TacticalPlanner(),wing=m.players[team*5+2],far=m.players[team*5+3];Object.assign(wing,{x:12*dir,z:8*dir});Object.assign(far,{x:0,z:-8*dir});Object.assign(m.ball,{x:wing.x+dir*.5,z:wing.z,owner:wing.id,lastTouch:wing.id});
+  const {m,dir}=scene(team),plan=new TacticalPlanner(),wing=m.players[team*5+3],far=m.players[team*5+2];Object.assign(wing,{x:12*dir,z:8*dir});Object.assign(far,{x:0,z:-8*dir});Object.assign(m.ball,{x:wing.x+dir*.5,z:wing.z,owner:wing.id,lastTouch:wing.id});
   plan.update(m.players,m.ball,1);const run=plan.targets[far.id];assert.ok(run.x*dir>=12);assert.ok(run.z*dir<0&&Math.abs(run.z)<=6);assert.ok(plan.movement(far,m.players).sprint);assert.ok(plan.targets[team*5+1].x*dir<m.ball.x*dir-3);
  });
 }

@@ -2,6 +2,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {CONFIG as C} from '../config.ts';
 import {canvasTexture} from './textures.ts';
+import {bakeFieldSurface} from './field-surface.ts';
 
 const turfColorUrl=new URL('../../assets/source/turf-optimized/Grass004_1K-JPG_Color.jpg',import.meta.url).href;
 const turfNormalUrl=new URL('../../assets/source/turf-optimized/Grass004_1K-JPG_NormalGL.jpg',import.meta.url).href;
@@ -30,8 +31,9 @@ export function createCourtyard(scene:T.Scene){
    line(x,-z,inside,-z);line(inside,-z,inside,z);line(inside,z,x,z);
    const small=x-s*2.2;line(x,-3.25,small,-3.25);line(small,-3.25,small,3.25);line(small,3.25,x,3.25);
    spot(x-s*C.pitch.penaltyDistance,0);circle(inside,0,2.2,s>0?Math.PI/2:-Math.PI/2,s>0?Math.PI*1.5:Math.PI/2);
+   for(const side of [-1,1])circle(x,side*width/2,.5,s>0?(side>0?Math.PI:Math.PI/2):(side>0?-Math.PI/2:0),s>0?(side>0?Math.PI*1.5:Math.PI):(side>0?0:Math.PI/2));
   }c.restore();
- });pitchLines.anisotropy=4;
+ });pitchLines.anisotropy=4;bakeFieldSurface(pitchLines,length,width);
  const turfLoader=new T.TextureLoader();
  const turf=(url:string,color=false)=>{
   const texture=turfLoader.load(url);
@@ -40,20 +42,19 @@ export function createCourtyard(scene:T.Scene){
  };
  const grass=turf(turfColorUrl,true),normal=turf(turfNormalUrl),roughness=turf(turfRoughnessUrl);
  const pitchGeometry=new T.PlaneGeometry(length,width);
- const pitchMaterial=new T.MeshStandardMaterial({map:grass,normalMap:normal,normalScale:new T.Vector2(.34,.34),roughnessMap:roughness,roughness:.92,color:'#edf2e0'});
+ const pitchMaterial=new T.MeshStandardMaterial({map:grass,normalMap:normal,normalScale:new T.Vector2(.19,.19),roughnessMap:roughness,roughness:1,color:'#d5e4cf'});
  pitchMaterial.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec2 vPitch;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPitch=vec2(position.x,-position.y);');
-  shader.fragmentShader='varying vec2 vPitch;\n'+shader.fragmentShader;
+  shader.uniforms.fieldSurface={value:pitchLines};shader.fragmentShader='uniform sampler2D fieldSurface;varying vec2 vPitch;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-   float mowing=mod(floor((vPitch.x+${(length/2).toFixed(1)})/4.0),2.0);
-   diffuseColor.rgb*=mix(0.965,1.015,mowing);
+   vec4 field=texture2D(fieldSurface,vec2(vPitch.x/${length.toFixed(1)}+0.5,0.5-vPitch.y/${width.toFixed(1)}));
+   diffuseColor.rgb*=vec3(field.r+field.g*0.20,field.r-field.g*0.06,field.r-field.g*0.18);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.74,0.77,0.68),field.b*0.95);
   `);
  };
- pitchMaterial.customProgramCacheKey=()=>`pelloby-turf-stripes-${length}-${width}`;
+ pitchMaterial.customProgramCacheKey=()=>`pelloby-turf-macro-paint-${length}-${width}`;
  const pitch=new T.Mesh(pitchGeometry,pitchMaterial);pitch.name='campo-plano';pitch.rotation.x=-Math.PI/2;pitch.position.y=-.008;pitch.receiveShadow=true;group.add(pitch);
- const lines=new T.Mesh(pitchGeometry,new T.MeshBasicMaterial({map:pitchLines,transparent:true,depthWrite:false,toneMapped:false}));
- lines.name='marcacoes-do-campo';lines.rotation.x=-Math.PI/2;lines.position.y=-.007;lines.renderOrder=1;group.add(lines);
  const polePositions=[[-23,-16],[-23,16],[23,-16],[23,16],[0,-16],[0,16]];
  const poles=new T.InstancedMesh(new T.CylinderGeometry(.055,.095,6.5,6),new T.MeshLambertMaterial({color:'#68736e'}),polePositions.length);
  poles.castShadow=true;
